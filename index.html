@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مصاريفي — فلوسي فين؟</title>
+<meta name="theme-color" content="#147a4d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="مصاريفي">
+<style>
+*{box-sizing:border-box}body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;margin:0;background:#f6f7f9;color:#17202a}
+main{max-width:640px;margin:auto;padding:16px}h1{margin:8px 0 0;font-size:32px}.sub{color:#5b6b7a;margin:4px 0 16px}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+label{display:block;font-weight:700;margin:10px 0 4px}input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font-size:17px;background:#fff}
+button{border:0;border-radius:10px;padding:12px 16px;font-size:16px;font-weight:700;cursor:pointer;background:#147a4d;color:#fff}
+button.secondary{background:#e8eef4;color:#17202a}button.danger{background:#fde8e8;color:#9b1c1c;padding:8px 10px}
+.quick{display:flex;gap:8px;flex-wrap:wrap}.quick button{background:#e6f4ec;color:#0d5c3a}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.item{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #edf1f5;padding:12px 0}
+.item:first-child{border-top:0}.muted{color:#64748b;font-size:14px}.amount{font-weight:800;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.grid b{display:block;font-size:20px}
+.alert{display:none;background:#fff7e6;border:1px solid #f2c94c;border-radius:12px;padding:12px;margin:12px 0}.alert.show{display:block}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.actions button{flex:1}
+</style>
+</head>
+<body>
+<main>
+<h1>مصاريفي</h1><p class="sub">فلوسي فين؟ سجّل مصروفك بسرعة، حتى من غير نت. <span id="net"></span></p>
+<div id="alert" class="alert"></div>
+
+<section class="card">
+<div class="quick">
+<button type="button" data-quick="مواصلات">مواصلات</button>
+<button type="button" data-quick="أكل">أكل</button>
+<button type="button" data-quick="قهوة">قهوة</button>
+<button type="button" data-quick="شغل">شغل</button>
+</div>
+<label for="date">اليوم</label><input id="date" type="date">
+<label for="what">صرفت في إيه؟</label><input id="what" type="text" placeholder="مثال: مواصلات">
+<label for="amount">كام؟ (جنيه)</label><input id="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="50">
+<label for="cat">التصنيف</label>
+<select id="cat"><option>مواصلات</option><option>أكل</option><option>قهوة</option><option>شغل</option><option>بيت</option><option>صحة</option><option>أخرى</option></select>
+<div class="actions"><button id="save" type="button">سجّل المصروف</button><button id="cancel" type="button" class="secondary" style="display:none">إلغاء التعديل</button></div>
+</section>
+
+<section class="card"><div class="grid">
+<div>النهارده<b id="todayTotal">0</b></div><div>الأسبوع<b id="weekTotal">0</b></div><div>الشهر<b id="monthTotal">0</b></div>
+</div><p id="weekly" class="muted"></p></section>
+
+<section class="card">
+<label for="budget">ميزانية الشهر (جنيه)</label>
+<div class="row"><input id="budget" type="number" min="0" step="0.01" inputmode="decimal" placeholder="مثال: 5000"><button id="saveBudget" type="button" class="secondary">حفظ الميزانية</button></div>
+<div class="actions"><button id="csv" type="button" class="secondary">تصدير CSV</button><button id="backup" type="button" class="secondary">نسخة احتياطية</button></div>
+<label for="restore">استرجاع نسخة احتياطية</label><input id="restore" type="file" accept="application/json,.json">
+</section>
+
+<section class="card"><h2>تفصيل الشهر بالتصنيف</h2><div id="monthCats"></div></section>
+<section class="card"><h2>المصاريف</h2><div id="list"></div></section>
+<p class="muted">مهم: افتح الملف دايمًا بنفس المتصفح على نفس الجهاز عشان تلاقي بياناتك، وخد نسخة احتياطية كل فترة.</p>
+</main>
+<script>
+"use strict";
+var KEY="masarifi_offline_v1", BUDGET_KEY="masarifi_offline_budget_v1", editingUuid=null;
+function $(id){return document.getElementById(id)}
+function uid(){return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():"id-"+Date.now()+"-"+Math.random().toString(16).slice(2)}
+function validRow(x){return x&&typeof x==="object"&&typeof x.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&!isNaN(parseDate(x.date))&&typeof x.what==="string"&&x.what.trim()!==""&&isFinite(+x.amount)&&+x.amount>0}
+function normalize(rows){var seen={};return rows.filter(validRow).map(function(x){var u=(typeof x.uuid==="string"&&x.uuid)?x.uuid:uid();if(seen[u])u=uid();seen[u]=true;return{uuid:u,date:x.date,what:x.what.trim(),amount:+x.amount,cat:(typeof x.cat==="string"&&x.cat)?x.cat:"أخرى",updatedAt:(typeof x.updatedAt==="string"&&x.updatedAt)?x.updatedAt:new Date().toISOString(),deleted:x.deleted===true,synced:x.synced===true}})}
+function load(){try{var a=JSON.parse(localStorage.getItem(KEY)||"[]");return Array.isArray(a)?normalize(a):[]}catch(e){return[]}}
+function store(items){localStorage.setItem(KEY,JSON.stringify(items))}
+function money(n){return Number(n||0).toLocaleString("ar-EG",{maximumFractionDigits:2})+" جنيه"}
+function todayStr(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function parseDate(s){var p=s.split("-");return new Date(+p[0],+p[1]-1,+p[2])}
+function guessCat(text){var rules=[["مواصلات",["مواصلات","تاكسي","أوبر","مترو","بنزين"]],["قهوة",["قهوة","كوفي","شاي"]],["أكل",["أكل","اكل","فطار","غدا","عشا","مطعم"]],["شغل",["شغل","طباعة","أدوات"]],["بيت",["بيت","إيجار","كهربا","ميه"]],["صحة",["دوا","صيدلية","دكتور"]]];for(var i=0;i<rules.length;i++){for(var j=0;j<rules[i][1].length;j++){if(text.indexOf(rules[i][1][j])>-1)return rules[i][0]}}return "أخرى"}
+function download(name,text,type){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)}
+function render(){
+ var all=load();var items=all.filter(function(x){return !x.deleted}).sort(function(a,b){return b.date.localeCompare(a.date)||String(b.updatedAt).localeCompare(String(a.updatedAt))});
+ var now=new Date(), startToday=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+ var startWeek=new Date(startToday); startWeek.setDate(startWeek.getDate()-((startWeek.getDay()+1)%7));
+ var startLastWeek=new Date(startWeek); startLastWeek.setDate(startLastWeek.getDate()-7);
+ var startTodayPlus1=new Date(startToday.getTime()+864e5);var today=0,week=0,lastWeek=0,month=0,byCat={},monthByCat={};
+ items.forEach(function(x){var d=parseDate(x.date),amt=+x.amount||0;
+  if(d>=startToday&&d<new Date(startToday.getTime()+864e5))today+=amt;
+  if(d>=startWeek&&d<startTodayPlus1){week+=amt;byCat[x.cat]=(byCat[x.cat]||0)+amt}
+  if(d>=startLastWeek&&d<startWeek)lastWeek+=amt;
+  if(d<startTodayPlus1&&d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth()){month+=amt;monthByCat[x.cat]=(monthByCat[x.cat]||0)+amt}});
+ $("todayTotal").textContent=money(today);$("weekTotal").textContent=money(week);$("monthTotal").textContent=money(month);
+ var top="—",topVal=0;Object.keys(byCat).forEach(function(k){if(byCat[k]>topVal){top=k;topVal=byCat[k]}});
+ $("weekly").textContent="ملخص الأسبوع: الإجمالي "+money(week)+"، أكبر بند: "+top+" ("+money(topVal)+")، والأسبوع اللي فات: "+money(lastWeek)+".";
+ var budget=parseFloat(localStorage.getItem(BUDGET_KEY)||"0")||0; if(budget&&!$("budget").value)$("budget").value=budget;
+ var alert=$("alert");alert.className="alert";
+ if(budget>0&&month>budget){alert.textContent="عدّيت ميزانية الشهر بـ "+money(month-budget)+". خفّف شوية باقي الشهر.";alert.className="alert show"}
+ else if(budget>0&&month===budget){alert.textContent="وصلت لميزانية الشهر بالظبط. أي مصروف زيادة هيعدّيها.";alert.className="alert show"}
+ else if(budget>0&&month>=budget*0.8){alert.textContent="قربت تخلص ميزانية الشهر — فاضل "+money(budget-month)+".";alert.className="alert show"}
+ var mc=$("monthCats");mc.innerHTML="";var cats=Object.keys(monthByCat).sort(function(a,b){return monthByCat[b]-monthByCat[a]});
+ if(!cats.length)mc.innerHTML="<p class='muted'>لسه مفيش مصاريف الشهر ده.</p>";
+ cats.forEach(function(c){var r=document.createElement("div");r.className="item";var l=document.createElement("div");l.textContent=c;var v=document.createElement("div");v.className="amount";v.textContent=money(monthByCat[c])+(month?" ("+Math.round(monthByCat[c]/month*100)+"٪)":"");r.appendChild(l);r.appendChild(v);mc.appendChild(r)});
+ var list=$("list");list.innerHTML=items.length?"":"<p class='muted'>لسه مفيش مصاريف مسجلة.</p>";
+ items.forEach(function(x){
+  var div=document.createElement("div");div.className="item";
+  var left=document.createElement("div");var title=document.createElement("b");title.textContent=x.what;
+  var meta=document.createElement("div");meta.className="muted";meta.textContent=x.date+" — "+x.cat;
+  left.appendChild(title);left.appendChild(meta);
+  var right=document.createElement("div");var amt=document.createElement("div");amt.className="amount";amt.textContent=money(x.amount);
+  var edit=document.createElement("button");edit.type="button";edit.className="secondary";edit.textContent="تعديل";
+  edit.onclick=function(){editingUuid=x.uuid;$("date").value=x.date;$("what").value=x.what;$("amount").value=x.amount;$("cat").value=x.cat;$("save").textContent="حفظ التعديل";$("cancel").style.display="";window.scrollTo({top:0,behavior:"smooth"})};
+  var del=document.createElement("button");del.type="button";del.className="danger";del.textContent="حذف";
+  del.onclick=function(){if(confirm("أحذف المصروف ده؟")){store(load().map(function(y){return y.uuid===x.uuid?Object.assign({},y,{deleted:true,updatedAt:new Date().toISOString(),synced:false}):y}));render()}};
+  right.appendChild(amt);right.appendChild(edit);right.appendChild(del);
+  div.appendChild(left);div.appendChild(right);list.appendChild(div);});
+}
+document.querySelectorAll("[data-quick]").forEach(function(b){b.onclick=function(){$("what").value=b.getAttribute("data-quick");$("cat").value=b.getAttribute("data-quick");$("amount").focus()}});
+$("what").addEventListener("input",function(){$("cat").value=guessCat($("what").value)});
+$("save").onclick=function(){
+ var what=$("what").value.trim(),amount=parseFloat($("amount").value),date=$("date").value||todayStr();
+ if(!what||!(amount>0)){alert("اكتب صرفت في إيه وكام، والمبلغ لازم يكون أكبر من صفر.");return}
+ var items=load();
+ if(editingUuid){items=items.map(function(x){return x.uuid===editingUuid?Object.assign({},x,{date:date,what:what,amount:amount,cat:$("cat").value,updatedAt:new Date().toISOString(),synced:false}):x});editingUuid=null;$("save").textContent="سجّل المصروف";$("cancel").style.display="none"}
+ else items.push({uuid:uid(),date:date,what:what,amount:amount,cat:$("cat").value,updatedAt:new Date().toISOString(),deleted:false,synced:false});
+ store(items);$("what").value="";$("amount").value="";render();};
+$("cancel").onclick=function(){editingUuid=null;$("what").value="";$("amount").value="";$("save").textContent="سجّل المصروف";$("cancel").style.display="none"};
+$("saveBudget").onclick=function(){var b=parseFloat($("budget").value);if(!(b>0)){alert("اكتب ميزانية أكبر من صفر.");return}localStorage.setItem(BUDGET_KEY,String(b));render()};
+$("csv").onclick=function(){var rows=[["اليوم","صرفت في إيه","كام","التصنيف"]].concat(load().filter(function(x){return !x.deleted}).map(function(x){return[x.date,x.what,x.amount,x.cat]}));
+ download("masarifi.csv","\ufeff"+rows.map(function(r){return r.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(",")}).join("\n"),"text/csv;charset=utf-8")};
+$("backup").onclick=function(){download("masarifi-backup.json",JSON.stringify({items:load(),budget:localStorage.getItem(BUDGET_KEY)||""},null,2),"application/json")};
+$("restore").addEventListener("change",function(){var f=$("restore").files[0];if(!f)return;var r=new FileReader();
+ r.onload=function(){try{var d=JSON.parse(r.result);if(!d||!Array.isArray(d.items))throw 0;var clean=normalize(d.items);store(clean);var b=parseFloat(d.budget);if(isFinite(b)&&b>0)localStorage.setItem(BUDGET_KEY,String(b));render();var skipped=d.items.length-clean.length;alert("تم الاسترجاع: "+clean.length+" مصروف"+(skipped?"، واتخطّينا "+skipped+" سطر ناقص أو غلط.":"."))}catch(e){alert("الملف ده مش نسخة احتياطية صحيحة.")}};r.readAsText(f)});
+function netStatus(){$("net").textContent=navigator.onLine?"(متصل بالنت)":"(أوفلاين — التسجيل شغال على الجهاز)"}
+window.addEventListener("online",netStatus);window.addEventListener("offline",netStatus);netStatus();
+if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
+$("date").value=todayStr();render();
+</script>
+</body>
+</html>
