@@ -61,11 +61,14 @@ html[data-theme="dark"] .quick button{color:#a9e5c3}
 .day-head{display:flex;justify-content:space-between;align-items:center;margin:18px 2px 4px;font-weight:900}
 .day-head span{color:var(--muted);font-size:13px;font-weight:700}
 .item{display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:8px 0}
-.item .left{display:flex;gap:11px;align-items:center;min-width:0}
+.item .left{display:flex;gap:11px;align-items:center;min-width:0;flex:1 1 auto}
+.item .texts{min-width:0;flex:1 1 auto}
+.item .right{flex:none;text-align:end}
 .cat-ico{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:21px;flex:none}
 .item b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.item .meta{color:var(--muted);font-size:13px}
-.item .ops{display:flex;gap:6px;margin-top:6px;justify-content:flex-end}
+.item .meta{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .ops{display:flex;gap:5px;margin-top:6px;justify-content:flex-end;flex-wrap:nowrap}
+.item .ops button{padding:6px 8px;font-size:13px;border-radius:10px;white-space:nowrap}
 .empty{text-align:center;color:var(--muted);padding:28px 10px}.empty .big{font-size:42px;display:block;margin-bottom:8px}
 .catbar{margin:12px 0}.catbar .line{display:flex;justify-content:space-between;font-weight:700;margin-bottom:5px}
 .track{height:10px;background:var(--soft);border-radius:999px;overflow:hidden}.track i{display:block;height:100%;border-radius:999px}
@@ -86,7 +89,7 @@ section.tab{display:none}section.tab.on{display:block;animation:fade .18s}
 #toast{position:fixed;bottom:92px;inset-inline:14px;max-width:652px;margin:auto;background:#14231b;color:#fff;border-radius:16px;padding:13px 16px;display:none;align-items:center;justify-content:space-between;gap:10px;z-index:30;box-shadow:var(--shadow);font-weight:700}
 #toast.show{display:flex}#toast button{background:#ffd166;color:#14231b;padding:8px 14px}
 .fab{position:fixed;bottom:92px;inset-inline-end:18px;width:62px;height:62px;border-radius:50%;font-size:32px;line-height:1;background:var(--brand);color:#fff;box-shadow:0 10px 28px rgba(13,92,58,.4);z-index:25}
-@media(max-width:420px){.month .value{font-size:34px}.stat b{font-size:15px}}
+@media(max-width:420px){.month .value{font-size:34px}.stat b{font-size:15px}.item{gap:8px;padding:11px 12px}.item .left{gap:9px}.cat-ico{width:38px;height:38px;font-size:18px;border-radius:12px}.item .amount{font-size:15px}.item .ops button{padding:5px 7px;font-size:12px}}
 </style>
 </head>
 <body>
@@ -269,12 +272,12 @@ function itemEl(x){
  var div=document.createElement("div");div.className="item";
  var left=document.createElement("div");left.className="left";
  var ico=document.createElement("div");ico.className="cat-ico";ico.style.background=m.bg;ico.textContent=m.ico;
- var texts=document.createElement("div");
- var title=document.createElement("b");title.textContent=x.what;
+ var texts=document.createElement("div");texts.className="texts";
+ var title=document.createElement("b");title.textContent=x.what;title.title=x.what;
  var meta=document.createElement("div");meta.className="meta";meta.textContent=x.cat+" • "+dayLabel(x.date);
  texts.appendChild(title);texts.appendChild(meta);
  left.appendChild(ico);left.appendChild(texts);
- var right=document.createElement("div");
+ var right=document.createElement("div");right.className="right";
  var amt=document.createElement("div");amt.className="amount";amt.textContent=money(x.amount);
  var ops=document.createElement("div");ops.className="ops";
  var repeat=document.createElement("button");repeat.type="button";repeat.className="secondary small";repeat.textContent="تكرار";
