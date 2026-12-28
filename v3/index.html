@@ -197,9 +197,11 @@ section.tab{display:none}section.tab.on{display:block;animation:fade .18s}
 <script>
 
 "use strict";
-var KEY="masarifi_offline_v1", BUDGET_KEY="masarifi_offline_budget_v1", SALARY_KEY="masarifi_offline_salary_v1", TOKEN_KEY="masarifi_token_v1", SINCE_KEY="masarifi_sync_since_v1", FULL_KEY="masarifi_sync_full_v1", editingUuid=null, syncing=false, catManual=false;
+var KEY="masarifi_offline_v1", BUDGET_KEY="masarifi_offline_budget_v1", SALARY_KEY="masarifi_offline_salary_v1", SALARY_META_KEY="masarifi_offline_salary_meta_v1", TOKEN_KEY="masarifi_token_v1", SINCE_KEY="masarifi_sync_since_v1", FULL_KEY="masarifi_sync_full_v1", editingUuid=null, syncing=false, catManual=false;
 var API_BASE="https://masarifi-5r.app.pally.site";
 function toMs(v){var n=typeof v==="number"?v:Date.parse(v);return isFinite(n)&&n>0?Math.round(n):Date.now()}
+function salaryMeta(){try{var m=JSON.parse(localStorage.getItem(SALARY_META_KEY)||"{}");return{updatedAt:+m.updatedAt||0,synced:!!m.synced}}catch(e){return{updatedAt:0,synced:false}}}
+function setSalaryLocal(amount,updatedAt,synced){if(amount>0)localStorage.setItem(SALARY_KEY,String(amount));else localStorage.removeItem(SALARY_KEY);localStorage.setItem(SALARY_META_KEY,JSON.stringify({updatedAt:updatedAt,synced:!!synced}));var inp=$("salary");if(inp)inp.value=amount>0?amount:""}
 function $(id){return document.getElementById(id)}
 function uid(){return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():"id-"+Date.now()+"-"+Math.random().toString(16).slice(2)}
 function parseAmount(v){
@@ -488,10 +490,10 @@ $("amount").addEventListener("keydown",function(e){if(e.key==="Enter")$("save").
 $("what").addEventListener("keydown",function(e){if(e.key==="Enter")$("amount").focus()});
 $("cancel").onclick=function(){resetForm()};
 $("saveBudget").onclick=function(){var b=parseAmount($("budget").value);if(!(b>0)){alert("اكتب ميزانية أكبر من صفر.");return}localStorage.setItem(BUDGET_KEY,String(b));render();toast("اتحفظت الميزانية ✓")};
-$("saveSalary").onclick=function(){var s=parseAmount($("salary").value);if(!(s>=0)||!isFinite(s)){alert("اكتب راتب صح، أو صفر عشان تمسحه.");return}if(s>0)localStorage.setItem(SALARY_KEY,String(s));else localStorage.removeItem(SALARY_KEY);render();toast(s>0?"اتحفظ الراتب ✓":"اتمسح الراتب ✓")};
+$("saveSalary").onclick=function(){var s=parseAmount($("salary").value);if(!(s>=0)||!isFinite(s)){alert("اكتب راتب صح، أو صفر عشان تمسحه.");return}setSalaryLocal(s,Date.now(),false);render();toast(s>0?"اتحفظ الراتب ✓":"اتمسح الراتب ✓");syncNow()};
 $("csv").onclick=function(){var rows=[["اليوم","صرفت في إيه","كام","التصنيف"]].concat(load().filter(function(x){return !x.deleted}).map(function(x){return[x.date,x.what,x.amount,x.cat]}));
  download("masarifi.csv","\ufeff"+rows.map(function(r){return r.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(",")}).join("\n"),"text/csv;charset=utf-8")};
-$("backup").onclick=function(){download("masarifi-backup.json",JSON.stringify({items:load(),budget:localStorage.getItem(BUDGET_KEY)||"",salary:localStorage.getItem(SALARY_KEY)||""},null,2),"application/json")};
+$("backup").onclick=function(){download("masarifi-backup.json",JSON.stringify({items:load(),budget:localStorage.getItem(BUDGET_KEY)||"",salary:localStorage.getItem(SALARY_KEY)||"",salaryUpdatedAt:salaryMeta().updatedAt},null,2),"application/json")};
 function parseCSV(text){
  text=text.replace(/^\ufeff/,"");var rows=[],row=[],cell="",q=false;
  for(var i=0;i<text.length;i++){var c=text[i];
@@ -555,7 +557,7 @@ function importSiteCSV(text){
 $("restore").addEventListener("change",function(){var f=$("restore").files[0];if(!f)return;var r=new FileReader();
  r.onload=function(){var text=String(r.result||"");
   if(/\.csv$/i.test(f.name)||text.trim().charAt(0)!=="{"){try{importSiteCSV(text)}catch(e){alert("الملف ده مش CSV صحيح من الموقع.")}return}
-  try{var d=JSON.parse(text);if(!d||!Array.isArray(d.items))throw 0;var clean=normalize(d.items);store(clean);var b=parseAmount(d.budget);if(isFinite(b)&&b>0)localStorage.setItem(BUDGET_KEY,String(b));var sal=parseAmount(d.salary);if(isFinite(sal)&&sal>0)localStorage.setItem(SALARY_KEY,String(sal));render();var skipped=d.items.length-clean.length;alert("تم الاسترجاع: "+clean.length+" مصروف"+(skipped?"، واتخطّينا "+skipped+" سطر ناقص أو غلط.":"."))}catch(e){alert("الملف ده مش نسخة احتياطية صحيحة.")}};r.readAsText(f)});
+  try{var d=JSON.parse(text);if(!d||!Array.isArray(d.items))throw 0;var clean=normalize(d.items);store(clean);var b=parseAmount(d.budget);if(isFinite(b)&&b>0)localStorage.setItem(BUDGET_KEY,String(b));var sal=parseAmount(d.salary);if(isFinite(sal)&&sal>0)setSalaryLocal(sal,+d.salaryUpdatedAt||Date.now(),false);render();syncNow();var skipped=d.items.length-clean.length;alert("تم الاسترجاع: "+clean.length+" مصروف"+(skipped?"، واتخطّينا "+skipped+" سطر ناقص أو غلط.":"."))}catch(e){alert("الملف ده مش نسخة احتياطية صحيحة.")}};r.readAsText(f)});
 
 function rowToServer(x){return{uuid:x.uuid,day:x.date,item:x.what,amount:Math.round(+x.amount*100),category:x.cat,updatedAt:x.updatedAt}}
 function serverToRow(r){return{uuid:r.uuid,date:r.day,what:r.item,amount:(+r.amount||0)/100,cat:r.category||"أخرى",updatedAt:toMs(r.updatedAt),deleted:Number(r.deleted)===1||r.deleted===true,synced:true}}
@@ -569,16 +571,41 @@ function syncStatus(t){var el=$("syncStatus");if(el)el.textContent=t}
 function api(path,opts){opts=opts||{};var h={"Content-Type":"application/json"};var tok=localStorage.getItem(TOKEN_KEY);if(tok)h.Authorization="Bearer "+tok;
  return fetch(API_BASE+path,{method:opts.method||"GET",headers:h,body:opts.body?JSON.stringify(opts.body):undefined}).then(function(r){
   if(r.status===401){localStorage.removeItem(TOKEN_KEY);throw new Error("unauthorized")}
-  if(!r.ok&&!(opts.allow404&&r.status===404))throw new Error("http "+r.status);
+  if(opts.allow404&&r.status===404)return{_status:404};if(!r.ok)throw new Error("http "+r.status);
   return r.status===204?{}:r.json().catch(function(){return{}});});}
 function pullChanges(since){
  return api("/api/changes?since="+encodeURIComponent(since)).then(function(d){
   var rows=Array.isArray(d)?d:(d.changes||d.entries||[]);
   store(mergeRemote(load(),rows));
+  var snap=(d&&d.snapshot)||d||{};
+  if(snap&&("salary" in snap||"salaryUpdatedAt" in snap)){
+   var sUpdRaw=snap.salaryUpdatedAt||snap.updatedAt;
+   var sUpd=(typeof sUpdRaw==="number"?sUpdRaw:Date.parse(sUpdRaw))||0, meta=salaryMeta();
+   if(!(sUpd>0))sUpd=0; /* راتب فاضي على السيرفر (0 من غير وقت) ما يمسحش راتب الجهاز */
+   var localSal=parseAmount(localStorage.getItem(SALARY_KEY)||"0")||0;
+   if(sUpd>0&&(sUpd>meta.updatedAt||(!localSal&&!meta.updatedAt))){
+    var sAmt=(+(snap.salary!=null?snap.salary:snap.amount)||0)/100;
+    if(isFinite(sAmt)&&sAmt>=0)setSalaryLocal(sAmt,sUpd,true);
+   }
+  }
   var maxUpd=0;rows.forEach(function(r){var u=toMs(r&&r.updatedAt);if(u>maxUpd)maxUpd=u});
   var serverNow=(d&&isFinite(+d.now)&&+d.now>0)?+d.now:maxUpd;
   return serverNow;
  });}
+function pushSalary(){
+ var meta=salaryMeta();
+ var localSal=parseAmount(localStorage.getItem(SALARY_KEY)||"0")||0;
+ /* راتب قديم من قبل المزامنة (من غير meta): اعتبره تعديل دلوقتي عشان يترفع للحساب */
+ if(localSal>0&&!meta.updatedAt){meta={updatedAt:Date.now(),synced:false};localStorage.setItem(SALARY_META_KEY,JSON.stringify(meta))}
+ if(meta.synced||!meta.updatedAt)return Promise.resolve(false);
+ return api("/api/salary",{method:"PUT",allow404:true,body:{amount:Math.round(localSal*100),salary:Math.round(localSal*100),salaryUpdatedAt:meta.updatedAt,updatedAt:meta.updatedAt}}).then(function(res){
+  if(res&&res._status===404)return "pending-server"; /* الـAPI لسه ما نزلش: الراتب يفضل محلي وغير متزامن من غير ما نبوّظ مزامنة المصاريف */
+  if(res&&res.applied===false)return "conflict";
+  var now=salaryMeta();
+  if(now.updatedAt===meta.updatedAt)localStorage.setItem(SALARY_META_KEY,JSON.stringify({updatedAt:meta.updatedAt,synced:true}));
+  return true;
+ });
+}
 function syncNow(){
  if(syncing)return Promise.resolve(); if(location.protocol==="file:"){syncStatus("المزامنة محتاجة فتح التطبيق من عنوان الموقع، مش من ملف.");return Promise.resolve()}
  if(!localStorage.getItem(TOKEN_KEY)){syncStatus("سجّل دخول الأول عشان المزامنة تشتغل.");return Promise.resolve()}
@@ -591,7 +618,7 @@ function syncNow(){
  var lastFull=parseInt(localStorage.getItem(FULL_KEY)||"0",10)||0;
  var full=!since||(Date.now()-lastFull>24*3600*1000);
  if(full)since=0;
- var conflict=false;
+ var conflict=false, salaryPendingServer=false;
  return pullChanges(since).then(function(){
    var pending=load().filter(function(x){return !x.synced});
    var chain=Promise.resolve();
@@ -603,11 +630,15 @@ function syncNow(){
        store(load().map(function(y){return y.uuid===x.uuid&&y.updatedAt===x.updatedAt?Object.assign({},y,{synced:true}):y}))});
    });});
    return chain;
- }).then(function(){return pullChanges(conflict?0:since)}).then(function(serverNow){
+ }).then(function(){return pushSalary()}).then(function(salRes){
+   if(salRes==="conflict")conflict=true;
+   if(salRes==="pending-server")salaryPendingServer=true;
+   return pullChanges(conflict?0:since);
+ }).then(function(serverNow){
    render();
    if(serverNow>0)localStorage.setItem(SINCE_KEY,String(Math.max(0,serverNow-1000)));
    if(full||conflict)localStorage.setItem(FULL_KEY,String(Date.now()));
-   syncStatus("اتزامن ✓ "+new Date().toLocaleTimeString("ar-EG"));
+   syncStatus(salaryPendingServer?"اتزامنت المصاريف ✓ — مزامنة الراتب مستنية نزول الـAPI على السيرفر.":"اتزامن ✓ "+new Date().toLocaleTimeString("ar-EG"));
  }).catch(function(e){syncStatus(e.message==="unauthorized"?"الجلسة خلصت، سجّل دخول تاني.":"المزامنة ما كملتش، المصاريف محفوظة على الجهاز وهنجرب تاني.");})
  .then(function(){syncing=false;});
 }
