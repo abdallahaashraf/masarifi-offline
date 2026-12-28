@@ -54,8 +54,15 @@ button.secondary{background:#e8eef4;color:#17202a}button.danger{background:#fde8
 <label for="budget">ميزانية الشهر (جنيه)</label>
 <div class="row"><input id="budget" type="number" min="0" step="0.01" inputmode="decimal" placeholder="مثال: 5000"><button id="saveBudget" type="button" class="secondary">حفظ الميزانية</button></div>
 <div class="actions"><button id="csv" type="button" class="secondary">تصدير CSV</button><button id="backup" type="button" class="secondary">نسخة احتياطية</button></div>
-<label for="restore">استرجاع نسخة احتياطية</label><input id="restore" type="file" accept="application/json,.json">
+<label for="restore">استرجاع نسخة احتياطية أو استيراد CSV من الموقع</label><input id="restore" type="file" accept="application/json,.json,text/csv,.csv">
 </section>
+
+<section class="card"><h2>الحساب والمزامنة</h2>
+<p class="muted">أول مرة؟ اعمل حساب جديد (كلمة السر ٦ حروف على الأقل)، وبعدين مصاريفك هتتزامن بين أجهزتك. كلمة السر مش بتتخزن، وبتتمسح بعد الدخول.</p>
+<label for="username">اسم المستخدم</label><input id="username" type="text" autocomplete="username">
+<label for="password">كلمة السر</label><input id="password" type="password" autocomplete="current-password">
+<div class="actions"><button id="login" type="button">دخول ومزامنة</button><button id="signup" type="button" class="secondary">إنشاء حساب جديد</button><button id="syncNow" type="button" class="secondary">زامن دلوقتي</button><button id="logout" type="button" class="secondary">خروج</button></div>
+<p id="syncStatus" class="muted"></p></section>
 
 <section class="card"><h2>تفصيل الشهر بالتصنيف</h2><div id="monthCats"></div></section>
 <section class="card"><h2>المصاريف</h2><div id="list"></div></section>
@@ -63,11 +70,13 @@ button.secondary{background:#e8eef4;color:#17202a}button.danger{background:#fde8
 </main>
 <script>
 "use strict";
-var KEY="masarifi_offline_v1", BUDGET_KEY="masarifi_offline_budget_v1", editingUuid=null;
+var KEY="masarifi_offline_v1", BUDGET_KEY="masarifi_offline_budget_v1", TOKEN_KEY="masarifi_token_v1", SINCE_KEY="masarifi_sync_since_v1", FULL_KEY="masarifi_sync_full_v1", editingUuid=null, syncing=false, catManual=false;
+var API_BASE="https://masarifi-5r.app.pally.site";
+function toMs(v){var n=typeof v==="number"?v:Date.parse(v);return isFinite(n)&&n>0?Math.round(n):Date.now()}
 function $(id){return document.getElementById(id)}
 function uid(){return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():"id-"+Date.now()+"-"+Math.random().toString(16).slice(2)}
 function validRow(x){return x&&typeof x==="object"&&typeof x.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&!isNaN(parseDate(x.date))&&typeof x.what==="string"&&x.what.trim()!==""&&isFinite(+x.amount)&&+x.amount>0}
-function normalize(rows){var seen={};return rows.filter(validRow).map(function(x){var u=(typeof x.uuid==="string"&&x.uuid)?x.uuid:uid();if(seen[u])u=uid();seen[u]=true;return{uuid:u,date:x.date,what:x.what.trim(),amount:+x.amount,cat:(typeof x.cat==="string"&&x.cat)?x.cat:"أخرى",updatedAt:(typeof x.updatedAt==="string"&&x.updatedAt)?x.updatedAt:new Date().toISOString(),deleted:x.deleted===true,synced:x.synced===true}})}
+function normalize(rows){var seen={};return rows.filter(validRow).map(function(x){var u=(typeof x.uuid==="string"&&x.uuid)?x.uuid:uid();if(seen[u])u=uid();seen[u]=true;return{uuid:u,date:x.date,what:x.what.trim(),amount:+x.amount,cat:(typeof x.cat==="string"&&x.cat)?x.cat:"أخرى",updatedAt:toMs(x.updatedAt),deleted:x.deleted===true,synced:x.synced===true}})}
 function load(){try{var a=JSON.parse(localStorage.getItem(KEY)||"[]");return Array.isArray(a)?normalize(a):[]}catch(e){return[]}}
 function store(items){localStorage.setItem(KEY,JSON.stringify(items))}
 function money(n){return Number(n||0).toLocaleString("ar-EG",{maximumFractionDigits:2})+" جنيه"}
@@ -76,7 +85,7 @@ function parseDate(s){var p=s.split("-");return new Date(+p[0],+p[1]-1,+p[2])}
 function guessCat(text){var rules=[["مواصلات",["مواصلات","تاكسي","أوبر","مترو","بنزين"]],["قهوة",["قهوة","كوفي","شاي"]],["أكل",["أكل","اكل","فطار","غدا","عشا","مطعم"]],["شغل",["شغل","طباعة","أدوات"]],["بيت",["بيت","إيجار","كهربا","ميه"]],["صحة",["دوا","صيدلية","دكتور"]]];for(var i=0;i<rules.length;i++){for(var j=0;j<rules[i][1].length;j++){if(text.indexOf(rules[i][1][j])>-1)return rules[i][0]}}return "أخرى"}
 function download(name,text,type){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)}
 function render(){
- var all=load();var items=all.filter(function(x){return !x.deleted}).sort(function(a,b){return b.date.localeCompare(a.date)||String(b.updatedAt).localeCompare(String(a.updatedAt))});
+ var all=load();var items=all.filter(function(x){return !x.deleted}).sort(function(a,b){return b.date.localeCompare(a.date)||b.updatedAt-a.updatedAt});
  var now=new Date(), startToday=new Date(now.getFullYear(),now.getMonth(),now.getDate());
  var startWeek=new Date(startToday); startWeek.setDate(startWeek.getDate()-((startWeek.getDay()+1)%7));
  var startLastWeek=new Date(startWeek); startLastWeek.setDate(startLastWeek.getDate()-7);
@@ -105,32 +114,167 @@ function render(){
   left.appendChild(title);left.appendChild(meta);
   var right=document.createElement("div");var amt=document.createElement("div");amt.className="amount";amt.textContent=money(x.amount);
   var edit=document.createElement("button");edit.type="button";edit.className="secondary";edit.textContent="تعديل";
-  edit.onclick=function(){editingUuid=x.uuid;$("date").value=x.date;$("what").value=x.what;$("amount").value=x.amount;$("cat").value=x.cat;$("save").textContent="حفظ التعديل";$("cancel").style.display="";window.scrollTo({top:0,behavior:"smooth"})};
+  edit.onclick=function(){editingUuid=x.uuid;catManual=true;$("date").value=x.date;$("what").value=x.what;$("amount").value=x.amount;$("cat").value=x.cat;$("save").textContent="حفظ التعديل";$("cancel").style.display="";window.scrollTo({top:0,behavior:"smooth"})};
   var del=document.createElement("button");del.type="button";del.className="danger";del.textContent="حذف";
-  del.onclick=function(){if(confirm("أحذف المصروف ده؟")){store(load().map(function(y){return y.uuid===x.uuid?Object.assign({},y,{deleted:true,updatedAt:new Date().toISOString(),synced:false}):y}));render()}};
+  del.onclick=function(){if(confirm("أحذف المصروف ده؟")){store(load().map(function(y){return y.uuid===x.uuid?Object.assign({},y,{deleted:true,updatedAt:Date.now(),synced:false}):y}));render();syncNow()}};
   right.appendChild(amt);right.appendChild(edit);right.appendChild(del);
   div.appendChild(left);div.appendChild(right);list.appendChild(div);});
 }
-document.querySelectorAll("[data-quick]").forEach(function(b){b.onclick=function(){$("what").value=b.getAttribute("data-quick");$("cat").value=b.getAttribute("data-quick");$("amount").focus()}});
-$("what").addEventListener("input",function(){$("cat").value=guessCat($("what").value)});
+document.querySelectorAll("[data-quick]").forEach(function(b){b.onclick=function(){$("what").value=b.getAttribute("data-quick");$("cat").value=b.getAttribute("data-quick");catManual=true;$("amount").focus()}});
+$("cat").addEventListener("change",function(){catManual=true});
+$("what").addEventListener("input",function(){if(!catManual)$("cat").value=guessCat($("what").value)});
 $("save").onclick=function(){
  var what=$("what").value.trim(),amount=parseFloat($("amount").value),date=$("date").value||todayStr();
  if(!what||!(amount>0)){alert("اكتب صرفت في إيه وكام، والمبلغ لازم يكون أكبر من صفر.");return}
  var items=load();
- if(editingUuid){items=items.map(function(x){return x.uuid===editingUuid?Object.assign({},x,{date:date,what:what,amount:amount,cat:$("cat").value,updatedAt:new Date().toISOString(),synced:false}):x});editingUuid=null;$("save").textContent="سجّل المصروف";$("cancel").style.display="none"}
- else items.push({uuid:uid(),date:date,what:what,amount:amount,cat:$("cat").value,updatedAt:new Date().toISOString(),deleted:false,synced:false});
- store(items);$("what").value="";$("amount").value="";render();};
-$("cancel").onclick=function(){editingUuid=null;$("what").value="";$("amount").value="";$("save").textContent="سجّل المصروف";$("cancel").style.display="none"};
+ if(editingUuid){items=items.map(function(x){return x.uuid===editingUuid?Object.assign({},x,{date:date,what:what,amount:amount,cat:$("cat").value,updatedAt:Date.now(),synced:false}):x});editingUuid=null;$("save").textContent="سجّل المصروف";$("cancel").style.display="none"}
+ else items.push({uuid:uid(),date:date,what:what,amount:amount,cat:$("cat").value,updatedAt:Date.now(),deleted:false,synced:false});
+ store(items);$("what").value="";$("amount").value="";catManual=false;render();syncNow();};
+$("cancel").onclick=function(){editingUuid=null;catManual=false;$("what").value="";$("amount").value="";$("save").textContent="سجّل المصروف";$("cancel").style.display="none"};
 $("saveBudget").onclick=function(){var b=parseFloat($("budget").value);if(!(b>0)){alert("اكتب ميزانية أكبر من صفر.");return}localStorage.setItem(BUDGET_KEY,String(b));render()};
 $("csv").onclick=function(){var rows=[["اليوم","صرفت في إيه","كام","التصنيف"]].concat(load().filter(function(x){return !x.deleted}).map(function(x){return[x.date,x.what,x.amount,x.cat]}));
  download("masarifi.csv","\ufeff"+rows.map(function(r){return r.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(",")}).join("\n"),"text/csv;charset=utf-8")};
 $("backup").onclick=function(){download("masarifi-backup.json",JSON.stringify({items:load(),budget:localStorage.getItem(BUDGET_KEY)||""},null,2),"application/json")};
+function parseCSV(text){
+ text=text.replace(/^\ufeff/,"");var rows=[],row=[],cell="",q=false;
+ for(var i=0;i<text.length;i++){var c=text[i];
+  if(q){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++}else q=false}else cell+=c}
+  else if(c==='"')q=true;
+  else if(c===","){row.push(cell);cell=""}
+  else if(c==="\n"||c==="\r"){if(c==="\r"&&text[i+1]==="\n")i++;row.push(cell);cell="";if(row.some(function(v){return v.trim()!==""}))rows.push(row);row=[]}
+  else cell+=c}
+ row.push(cell);if(row.some(function(v){return v.trim()!==""}))rows.push(row);
+ return rows}
+function hash53(str,seed){var h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;
+ for(var i=0;i<str.length;i++){var ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677)}
+ h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);
+ h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+ return (h2>>>0).toString(16).padStart(8,"0")+(h1>>>0).toString(16).padStart(8,"0")}
+function csvUuid(key){var a=hash53(key,0),b=hash53(key,97);
+ return a.slice(0,8)+"-"+a.slice(8,12)+"-5"+a.slice(13,16)+"-"+((parseInt(b[0],16)&3|8).toString(16))+b.slice(1,4)+"-"+b.slice(4,16)}
+function parseWhen(v){
+ if(v==null)return Date.now();var t=String(v).trim();if(!t)return Date.now();
+ if(/^\d+$/.test(t)){var n=+t;return n<1e12?n*1000:n}
+ var d=Date.parse(t.replace(" ","T"));if(isFinite(d))return d;
+ d=Date.parse(t);return isFinite(d)?d:Date.now()}
+function importSiteCSV(text){
+ var rows=parseCSV(text);if(rows.length<2)throw 0;
+ var head=rows[0].map(function(h){return h.trim()});
+ function col(names,fallback){for(var i=0;i<head.length;i++)if(names.indexOf(head[i])>-1)return i;return fallback}
+ var cDay=col(["اليوم","التاريخ","day","date"],0),
+     cWhat=col(["صرفت في إيه","الوصف","إيه","item","what"],1),
+     cCat=col(["النوع","التصنيف","category","cat"],2),
+     cAmt=col(["المبلغ بالجنيه","المبلغ (جنيه)","المبلغ","كام بالجنيه","كام (جنيه)","كام","amount"],3),
+     cWhen=col(["وقت الإضافة","وقت الإنشاء","createdAt","updatedAt"],-1);
+ var existing={},items=load();items.forEach(function(x){existing[x.uuid]=true});
+ var seenKey={},added=0,skipped=0,dupe=0;
+ rows.slice(1).forEach(function(r){
+  var day=(r[cDay]||"").trim(),what=(r[cWhat]||"").trim(),
+      cat=(cCat>=0?(r[cCat]||"").trim():"")||"أخرى",
+      amount=parseFloat(String(r[cAmt]||"").replace(/[^\d.\-]/g,"")),
+      whenRaw=cWhen>=0?(r[cWhen]||"").trim():"";
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!what||!(amount>0)){skipped++;return}
+  /* مفتاح ثابت من محتوى الصف بس، من غير وقت الإضافة: تصدير الموقع مافيهوش العمود ده،
+     ولو ظهر في تصدير تاني الصف نفسه لازم ياخد نفس الـuuid وما يتكررش */
+  var key=[day,what.replace(/\s+/g," "),cat,amount.toFixed(2)].join("|");
+  var occ=seenKey[key]||0;seenKey[key]=occ+1;
+  var uuid=csvUuid(key+"#"+occ);
+  if(existing[uuid]){dupe++;return}
+  existing[uuid]=true;
+  /* المبلغ هنا بالجنيه زي باقي التطبيق؛ عميل المزامنة بيحوّله لقرش وهو بيبعت للسيرفر */
+  /* من غير وقت إضافة: updatedAt ثابت من يوم المصروف نفسه (ضهر اليوم) مش وقت الاستيراد،
+     فإعادة الاستيراد ما تعملش نسخة أحدث ولا تكرار */
+  var upd=whenRaw?parseWhen(whenRaw):parseDate(day).getTime()+12*3600*1000;
+  items.push({uuid:uuid,date:day,what:what,amount:amount,cat:cat,updatedAt:upd,deleted:false,synced:false});
+  added++});
+ store(items);render();syncNow();
+ alert("تم استيراد CSV: اتضاف "+added+" مصروف"+(dupe?"، واتخطّينا "+dupe+" موجود قبل كده":"")+(skipped?"، و"+skipped+" سطر ناقص أو غلط":"")+".")}
 $("restore").addEventListener("change",function(){var f=$("restore").files[0];if(!f)return;var r=new FileReader();
- r.onload=function(){try{var d=JSON.parse(r.result);if(!d||!Array.isArray(d.items))throw 0;var clean=normalize(d.items);store(clean);var b=parseFloat(d.budget);if(isFinite(b)&&b>0)localStorage.setItem(BUDGET_KEY,String(b));render();var skipped=d.items.length-clean.length;alert("تم الاسترجاع: "+clean.length+" مصروف"+(skipped?"، واتخطّينا "+skipped+" سطر ناقص أو غلط.":"."))}catch(e){alert("الملف ده مش نسخة احتياطية صحيحة.")}};r.readAsText(f)});
+ r.onload=function(){var text=String(r.result||"");
+  if(/\.csv$/i.test(f.name)||text.trim().charAt(0)!=="{"){try{importSiteCSV(text)}catch(e){alert("الملف ده مش CSV صحيح من الموقع.")}return}
+  try{var d=JSON.parse(text);if(!d||!Array.isArray(d.items))throw 0;var clean=normalize(d.items);store(clean);var b=parseFloat(d.budget);if(isFinite(b)&&b>0)localStorage.setItem(BUDGET_KEY,String(b));render();var skipped=d.items.length-clean.length;alert("تم الاسترجاع: "+clean.length+" مصروف"+(skipped?"، واتخطّينا "+skipped+" سطر ناقص أو غلط.":"."))}catch(e){alert("الملف ده مش نسخة احتياطية صحيحة.")}};r.readAsText(f)});
+
+function rowToServer(x){return{uuid:x.uuid,day:x.date,item:x.what,amount:Math.round(+x.amount*100),category:x.cat,updatedAt:x.updatedAt}}
+function serverToRow(r){return{uuid:r.uuid,date:r.day,what:r.item,amount:(+r.amount||0)/100,cat:r.category||"أخرى",updatedAt:toMs(r.updatedAt),deleted:Number(r.deleted)===1||r.deleted===true,synced:true}}
+function mergeRemote(local,remoteRows){
+ var by={};local.forEach(function(x){by[x.uuid]=x});
+ remoteRows.forEach(function(r){if(!r||!r.uuid)return;var inc=serverToRow(r),cur=by[inc.uuid];
+  if(!cur){by[inc.uuid]=inc;return}
+  if(cur.synced&&inc.updatedAt>=cur.updatedAt)by[inc.uuid]=inc;});
+ return Object.keys(by).map(function(k){return by[k]});}
+function syncStatus(t){var el=$("syncStatus");if(el)el.textContent=t}
+function api(path,opts){opts=opts||{};var h={"Content-Type":"application/json"};var tok=localStorage.getItem(TOKEN_KEY);if(tok)h.Authorization="Bearer "+tok;
+ return fetch(API_BASE+path,{method:opts.method||"GET",headers:h,body:opts.body?JSON.stringify(opts.body):undefined}).then(function(r){
+  if(r.status===401){localStorage.removeItem(TOKEN_KEY);throw new Error("unauthorized")}
+  if(!r.ok&&!(opts.allow404&&r.status===404))throw new Error("http "+r.status);
+  return r.status===204?{}:r.json().catch(function(){return{}});});}
+function pullChanges(since){
+ return api("/api/changes?since="+encodeURIComponent(since)).then(function(d){
+  var rows=Array.isArray(d)?d:(d.changes||d.entries||[]);
+  store(mergeRemote(load(),rows));
+  var maxUpd=0;rows.forEach(function(r){var u=toMs(r&&r.updatedAt);if(u>maxUpd)maxUpd=u});
+  var serverNow=(d&&isFinite(+d.now)&&+d.now>0)?+d.now:maxUpd;
+  return serverNow;
+ });}
+function syncNow(){
+ if(syncing)return Promise.resolve(); if(location.protocol==="file:"){syncStatus("المزامنة محتاجة فتح التطبيق من عنوان الموقع، مش من ملف.");return Promise.resolve()}
+ if(!localStorage.getItem(TOKEN_KEY)){syncStatus("سجّل دخول الأول عشان المزامنة تشتغل.");return Promise.resolve()}
+ if(!navigator.onLine){syncStatus("أوفلاين — المصاريف محفوظة على الجهاز وهتتزامن لما النت يرجع.");return Promise.resolve()}
+ syncing=true;syncStatus("بيزامن…");
+ /* سحب تدريجي من آخر نقطة وصلنا لها، مش من الصفر كل مرة.
+    سحب كامل مرة في اليوم (وعند الدخول) عشان أي صف وصل السيرفر بـupdatedAt قديم
+    (زي استيراد CSV) ما يفوتش السحب التدريجي. */
+ var since=parseInt(localStorage.getItem(SINCE_KEY)||"0",10)||0;
+ var lastFull=parseInt(localStorage.getItem(FULL_KEY)||"0",10)||0;
+ var full=!since||(Date.now()-lastFull>24*3600*1000);
+ if(full)since=0;
+ var conflict=false;
+ return pullChanges(since).then(function(){
+   var pending=load().filter(function(x){return !x.synced});
+   var chain=Promise.resolve();
+   pending.forEach(function(x){chain=chain.then(function(){
+     var req=x.deleted?api("/api/entries/"+encodeURIComponent(x.uuid),{method:"DELETE",allow404:true})
+                      :api("/api/entries",{method:"POST",body:rowToServer(x)});
+     return req.then(function(res){if(res&&res.applied===false)conflict=true;
+       /* applied:false يعني السيرفر عنده أحدث؛ نعلّم متزامن والسحب الأخير (الكامل عند التعارض) بيجيب نسخة السيرفر */
+       store(load().map(function(y){return y.uuid===x.uuid&&y.updatedAt===x.updatedAt?Object.assign({},y,{synced:true}):y}))});
+   });});
+   return chain;
+ }).then(function(){return pullChanges(conflict?0:since)}).then(function(serverNow){
+   render();
+   if(serverNow>0)localStorage.setItem(SINCE_KEY,String(Math.max(0,serverNow-1000)));
+   if(full||conflict)localStorage.setItem(FULL_KEY,String(Date.now()));
+   syncStatus("اتزامن ✓ "+new Date().toLocaleTimeString("ar-EG"));
+ }).catch(function(e){syncStatus(e.message==="unauthorized"?"الجلسة خلصت، سجّل دخول تاني.":"المزامنة ما كملتش، المصاريف محفوظة على الجهاز وهنجرب تاني.");})
+ .then(function(){syncing=false;});
+}
+$("login").onclick=function(){
+ var u=$("username").value.trim(),pw=$("password").value;
+ if(!u||!pw){alert("اكتب اسم المستخدم وكلمة السر.");return}
+ if(location.protocol==="file:"){syncStatus("الدخول محتاج فتح التطبيق من عنوان الموقع، مش من ملف.");return}
+ api("/api/login",{method:"POST",body:{username:u,password:pw}}).then(function(d){
+   $("password").value="";
+   if(!d.token)throw new Error("no token");
+   localStorage.setItem(TOKEN_KEY,d.token);localStorage.removeItem(SINCE_KEY);localStorage.removeItem(FULL_KEY);syncStatus("دخلت، بيزامن…");return syncNow();
+ }).catch(function(){$("password").value="";syncStatus("الدخول ما نجحش، راجع البيانات والنت.");});};
+$("signup").onclick=function(){
+ var u=$("username").value.trim(),pw=$("password").value;
+ if(!u||pw.length<6){alert("اكتب اسم مستخدم وكلمة سر ٦ حروف على الأقل.");return}
+ if(location.protocol==="file:"){syncStatus("إنشاء الحساب محتاج فتح التطبيق من عنوان الموقع، مش من ملف.");return}
+ api("/api/signup",{method:"POST",body:{username:u,password:pw}}).then(function(d){
+   $("password").value="";
+   if(!d.token)throw new Error("no token");
+   localStorage.setItem(TOKEN_KEY,d.token);localStorage.removeItem(SINCE_KEY);localStorage.removeItem(FULL_KEY);syncStatus("الحساب اتعمل، بيزامن…");return syncNow();
+ }).catch(function(){$("password").value="";syncStatus("إنشاء الحساب ما نجحش — يمكن اسم المستخدم متاخد، جرّب اسم تاني.");});};
+$("syncNow").onclick=function(){syncNow()};
+$("logout").onclick=function(){api("/api/logout",{method:"POST"}).catch(function(){}).then(function(){localStorage.removeItem(TOKEN_KEY);localStorage.removeItem(SINCE_KEY);localStorage.removeItem(FULL_KEY);syncStatus("خرجت. المصاريف لسه على الجهاز.");});};
+window.addEventListener("online",function(){netStatus();syncNow()});
 function netStatus(){$("net").textContent=navigator.onLine?"(متصل بالنت)":"(أوفلاين — التسجيل شغال على الجهاز)"}
-window.addEventListener("online",netStatus);window.addEventListener("offline",netStatus);netStatus();
+window.addEventListener("offline",netStatus);netStatus();
 if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
 $("date").value=todayStr();render();
+/* مزامنة تلقائية أول ما الصفحة تفتح لو فيه جلسة ونت */
+if(localStorage.getItem(TOKEN_KEY)&&navigator.onLine&&location.protocol!=="file:")syncNow();
 </script>
 </body>
 </html>
