@@ -15,7 +15,7 @@
 :root{--bg:#eef3f0;--card:#ffffff;--text:#14231b;--muted:#5f7268;--line:#e3ece6;--brand:#147a4d;--brand2:#0d5c3a;--soft:#e6f4ec;--danger:#b3261e;--danger-bg:#fdecea;--warn-bg:#fff7e6;--warn-line:#f2c94c;--shadow:0 6px 24px rgba(13,92,58,.10);--radius:20px}
 html[data-theme="dark"]{--bg:#0e1512;--card:#18211c;--text:#eef5f0;--muted:#9db3a6;--line:#26332b;--soft:#1d2f25;--danger-bg:#3a1d1b;--warn-bg:#332a12;--shadow:0 6px 24px rgba(0,0,0,.35)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;margin:0;background:var(--bg);color:var(--text);padding-bottom:96px}
+body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;margin:0;background:var(--bg);color:var(--text);padding-bottom:184px}
 main{max-width:680px;margin:auto;padding:14px 14px 8px}
 .hero{background:linear-gradient(135deg,#0d5c3a,#147a4d 55%,#1d9e66);color:#fff;border-radius:26px;padding:20px;box-shadow:var(--shadow);position:relative;overflow:hidden}
 .hero:after{content:"";position:absolute;inset-inline-end:-50px;top:-70px;width:190px;height:190px;border-radius:50%;background:rgba(255,255,255,.12)}
@@ -99,6 +99,7 @@ section.tab{display:none}section.tab.on{display:block;animation:fade .18s}
  <div class="month"><span class="label">صرفت الشهر ده</span><div class="value" id="monthTotal">٠ جنيه</div></div>
  <div class="bar" id="budgetBar"><i id="budgetFill" style="width:0%"></i></div>
  <div class="budget-line" id="budgetText">حط ميزانية للشهر من «المزيد» عشان تتابع نفسك.</div>
+ <div class="budget-line" id="salaryText" style="margin-top:6px;font-weight:800">اكتب راتبك من «المزيد» وكل مصروف هيتخصم منه.</div>
  <div class="stats">
   <div class="stat"><span>النهارده</span><b id="todayTotal">٠</b></div>
   <div class="stat"><span>الأسبوع</span><b id="weekTotal">٠</b></div>
@@ -153,6 +154,12 @@ section.tab{display:none}section.tab.on{display:block;animation:fade .18s}
 
 <section id="tab-more" class="tab">
  <div class="card">
+  <h2>💰 راتبي</h2>
+  <p class="muted">اكتب راتبك، وكل مصروف تسجّله الشهر ده هيتخصم منه ويبان الفاضل. تقدر تعدّل الراتب في أي وقت: زوّده أو قلّله واحفظ.</p>
+  <div class="row"><input id="salary" type="text" inputmode="decimal" placeholder="مثال: 8000"><button id="saveSalary" type="button" class="secondary">حفظ</button></div>
+  <p class="muted" id="salaryRemaining"></p>
+ </div>
+ <div class="card">
   <h2>🎯 ميزانية الشهر</h2>
   <div class="row"><input id="budget" type="text" inputmode="decimal" placeholder="مثال: 5000"><button id="saveBudget" type="button" class="secondary">حفظ</button></div>
  </div>
@@ -187,7 +194,7 @@ section.tab{display:none}section.tab.on{display:block;animation:fade .18s}
 <script>
 
 "use strict";
-var KEY="masarifi_offline_v1", BUDGET_KEY="masarifi_offline_budget_v1", TOKEN_KEY="masarifi_token_v1", SINCE_KEY="masarifi_sync_since_v1", FULL_KEY="masarifi_sync_full_v1", editingUuid=null, syncing=false, catManual=false;
+var KEY="masarifi_offline_v1", BUDGET_KEY="masarifi_offline_budget_v1", SALARY_KEY="masarifi_offline_salary_v1", TOKEN_KEY="masarifi_token_v1", SINCE_KEY="masarifi_sync_since_v1", FULL_KEY="masarifi_sync_full_v1", editingUuid=null, syncing=false, catManual=false;
 var API_BASE="https://masarifi-5r.app.pally.site";
 function toMs(v){var n=typeof v==="number"?v:Date.parse(v);return isFinite(n)&&n>0?Math.round(n):Date.now()}
 function $(id){return document.getElementById(id)}
@@ -341,6 +348,18 @@ function render(){
   fill.style.width="0%";bar.className="bar";
   $("budgetText").textContent="حط ميزانية للشهر من «المزيد» عشان تتابع نفسك.";
  }
+ var salary=parseAmount(localStorage.getItem(SALARY_KEY)||"0")||0;
+ if(salary&&!$("salary").value)$("salary").value=salary;
+ if(salary>0){
+  var left=salary-month;
+  $("salaryText").textContent=left>=0
+   ?"💰 راتبك "+money(salary)+" — صرفت الشهر ده "+money(month)+" — فاضل من الراتب "+money(left)
+   :"💰 راتبك "+money(salary)+" — صرفت الشهر ده "+money(month)+" — عدّيت الراتب بـ "+money(-left)+" ⚠️";
+  $("salaryRemaining").textContent=left>=0?"الفاضل من راتبك الشهر ده: "+money(left):"عدّيت راتبك الشهر ده بـ "+money(-left)+" ⚠️";
+ }else{
+  $("salaryText").textContent="اكتب راتبك من «المزيد» وكل مصروف هيتخصم منه.";
+  $("salaryRemaining").textContent="";
+ }
  var alert=$("alert");alert.className="alert";
  if(budget>0&&month>budget){alert.textContent="⚠️ عدّيت ميزانية الشهر بـ "+money(month-budget)+". خفّف شوية باقي الشهر.";alert.className="alert show"}
  else if(budget>0&&month>=budget*0.8&&month<budget){alert.textContent="قربت تخلص ميزانية الشهر — فاضل "+money(budget-month)+".";alert.className="alert show"}
@@ -466,9 +485,10 @@ $("amount").addEventListener("keydown",function(e){if(e.key==="Enter")$("save").
 $("what").addEventListener("keydown",function(e){if(e.key==="Enter")$("amount").focus()});
 $("cancel").onclick=function(){resetForm()};
 $("saveBudget").onclick=function(){var b=parseAmount($("budget").value);if(!(b>0)){alert("اكتب ميزانية أكبر من صفر.");return}localStorage.setItem(BUDGET_KEY,String(b));render();toast("اتحفظت الميزانية ✓")};
+$("saveSalary").onclick=function(){var s=parseAmount($("salary").value);if(!(s>=0)||!isFinite(s)){alert("اكتب راتب صح، أو صفر عشان تمسحه.");return}if(s>0)localStorage.setItem(SALARY_KEY,String(s));else localStorage.removeItem(SALARY_KEY);render();toast(s>0?"اتحفظ الراتب ✓":"اتمسح الراتب ✓")};
 $("csv").onclick=function(){var rows=[["اليوم","صرفت في إيه","كام","التصنيف"]].concat(load().filter(function(x){return !x.deleted}).map(function(x){return[x.date,x.what,x.amount,x.cat]}));
  download("masarifi.csv","\ufeff"+rows.map(function(r){return r.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(",")}).join("\n"),"text/csv;charset=utf-8")};
-$("backup").onclick=function(){download("masarifi-backup.json",JSON.stringify({items:load(),budget:localStorage.getItem(BUDGET_KEY)||""},null,2),"application/json")};
+$("backup").onclick=function(){download("masarifi-backup.json",JSON.stringify({items:load(),budget:localStorage.getItem(BUDGET_KEY)||"",salary:localStorage.getItem(SALARY_KEY)||""},null,2),"application/json")};
 function parseCSV(text){
  text=text.replace(/^\ufeff/,"");var rows=[],row=[],cell="",q=false;
  for(var i=0;i<text.length;i++){var c=text[i];
@@ -532,7 +552,7 @@ function importSiteCSV(text){
 $("restore").addEventListener("change",function(){var f=$("restore").files[0];if(!f)return;var r=new FileReader();
  r.onload=function(){var text=String(r.result||"");
   if(/\.csv$/i.test(f.name)||text.trim().charAt(0)!=="{"){try{importSiteCSV(text)}catch(e){alert("الملف ده مش CSV صحيح من الموقع.")}return}
-  try{var d=JSON.parse(text);if(!d||!Array.isArray(d.items))throw 0;var clean=normalize(d.items);store(clean);var b=parseAmount(d.budget);if(isFinite(b)&&b>0)localStorage.setItem(BUDGET_KEY,String(b));render();var skipped=d.items.length-clean.length;alert("تم الاسترجاع: "+clean.length+" مصروف"+(skipped?"، واتخطّينا "+skipped+" سطر ناقص أو غلط.":"."))}catch(e){alert("الملف ده مش نسخة احتياطية صحيحة.")}};r.readAsText(f)});
+  try{var d=JSON.parse(text);if(!d||!Array.isArray(d.items))throw 0;var clean=normalize(d.items);store(clean);var b=parseAmount(d.budget);if(isFinite(b)&&b>0)localStorage.setItem(BUDGET_KEY,String(b));var sal=parseAmount(d.salary);if(isFinite(sal)&&sal>0)localStorage.setItem(SALARY_KEY,String(sal));render();var skipped=d.items.length-clean.length;alert("تم الاسترجاع: "+clean.length+" مصروف"+(skipped?"، واتخطّينا "+skipped+" سطر ناقص أو غلط.":"."))}catch(e){alert("الملف ده مش نسخة احتياطية صحيحة.")}};r.readAsText(f)});
 
 function rowToServer(x){return{uuid:x.uuid,day:x.date,item:x.what,amount:Math.round(+x.amount*100),category:x.cat,updatedAt:x.updatedAt}}
 function serverToRow(r){return{uuid:r.uuid,date:r.day,what:r.item,amount:(+r.amount||0)/100,cat:r.category||"أخرى",updatedAt:toMs(r.updatedAt),deleted:Number(r.deleted)===1||r.deleted===true,synced:true}}
