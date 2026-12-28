@@ -155,11 +155,17 @@ function csvUuid(key){var a=hash53(key,0),b=hash53(key,97);
 function parseWhen(v){
  if(v==null)return Date.now();var t=String(v).trim();if(!t)return Date.now();
  if(/^\d+$/.test(t)){var n=+t;return n<1e12?n*1000:n}
+ /* وقت إضافة الموقع بصيغة "2026-12-28 06:39:22 (UTC)" حرفيًا، فبنشيل لاحقة
+    "(UTC)" الأول وبعدين نضيف Z صراحة، بدل ما المتصفح يقراه بتوقيت الجهاز
+    ويزحزح updatedAt */
+ t=t.replace(/\s*\(UTC\)\s*$/i,"").trim();
+ var m=t.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})$/);
+ if(m){var du=Date.parse(m[1]+"T"+m[2]+"Z");if(isFinite(du))return du}
  var d=Date.parse(t.replace(" ","T"));if(isFinite(d))return d;
  d=Date.parse(t);return isFinite(d)?d:Date.now()}
 function importSiteCSV(text){
  var rows=parseCSV(text);if(rows.length<2)throw 0;
- var head=rows[0].map(function(h){return h.trim()});
+ var head=rows[0].map(function(h){return h.replace(/^\uFEFF/,"").trim()});
  function col(names,fallback){for(var i=0;i<head.length;i++)if(names.indexOf(head[i])>-1)return i;return fallback}
  var cDay=col(["اليوم","التاريخ","day","date"],0),
      cWhat=col(["صرفت في إيه","الوصف","إيه","item","what"],1),
@@ -174,8 +180,8 @@ function importSiteCSV(text){
       amount=parseFloat(String(r[cAmt]||"").replace(/[^\d.\-]/g,"")),
       whenRaw=cWhen>=0?(r[cWhen]||"").trim():"";
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!what||!(amount>0)){skipped++;return}
-  /* مفتاح ثابت من محتوى الصف بس، من غير وقت الإضافة: تصدير الموقع مافيهوش العمود ده،
-     ولو ظهر في تصدير تاني الصف نفسه لازم ياخد نفس الـuuid وما يتكررش */
+  /* مفتاح ثابت من محتوى الصف بس، من غير وقت الإضافة: الصف نفسه لازم ياخد
+     نفس الـuuid في كل تصدير وما يتكررش، حتى لو وقت الإضافة اتغيّر شكله */
   var key=[day,what.replace(/\s+/g," "),cat,amount.toFixed(2)].join("|");
   var occ=seenKey[key]||0;seenKey[key]=occ+1;
   var uuid=csvUuid(key+"#"+occ);
