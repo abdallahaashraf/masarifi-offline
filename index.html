@@ -58,6 +58,13 @@ html[data-theme="dark"] .quick button{color:#a9e5c3}
 .muted{color:var(--muted);font-size:14px}.amount{font-weight:900;white-space:nowrap;font-size:17px}
 .alert{display:none;background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:16px;padding:13px;margin:14px 0;font-weight:700}
 .alert.show{display:block}
+.install{display:none;background:linear-gradient(135deg,#0d5c3a,#1d9e66);color:#fff;border-radius:var(--radius);padding:16px;margin:14px 0;box-shadow:var(--shadow)}
+.install.show{display:block}
+.install h2{margin:0 0 6px;font-size:19px}.install p{margin:0 0 12px;opacity:.94;line-height:1.7}
+.install .row{align-items:center}.install #installBtn{background:#ffd166;color:#14231b;font-size:17px;padding:14px}
+.install #installClose{flex:none;background:rgba(255,255,255,.18);color:#fff;width:44px;height:44px;border-radius:50%;padding:0}
+.install .steps{display:none;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);border-radius:14px;padding:12px 14px;margin-top:12px;line-height:1.9;font-weight:700}
+.install .steps.show{display:block}
 .day-head{display:flex;justify-content:space-between;align-items:center;margin:18px 2px 4px;font-weight:900}
 .day-head span{color:var(--muted);font-size:13px;font-weight:700}
 .item{display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:8px 0}
@@ -110,6 +117,12 @@ section.tab{display:none}section.tab.on{display:block;animation:fade .18s}
  </div>
 </header>
 <div id="alert" class="alert"></div>
+<div id="installCard" class="install">
+ <h2>📱 ثبّت «مصاريفي» على تليفونك</h2>
+ <p>دوس الزرار مرة واحدة، وهتلاقي أيقونة التطبيق على الشاشة الرئيسية. بعدها افتحه من الأيقونة زي أي تطبيق، وهيشتغل أوفلاين ونفس بياناتك زي ما هي.</p>
+ <div class="row"><button id="installBtn" type="button">ثبّت التطبيق على تليفونك ⬇️</button><button id="installClose" type="button" aria-label="إخفاء">✕</button></div>
+ <div id="installSteps" class="steps"></div>
+</div>
 
 <section id="tab-home" class="tab on">
  <div class="card">
@@ -199,7 +212,7 @@ section.tab{display:none}section.tab.on{display:block;animation:fade .18s}
 
 "use strict";
 var KEY="masarifi_offline_v1", BUDGET_KEY="masarifi_offline_budget_v1", SALARY_KEY="masarifi_offline_salary_v1", SALARY_META_KEY="masarifi_offline_salary_meta_v1", TOKEN_KEY="masarifi_token_v1", SINCE_KEY="masarifi_sync_since_v1", FULL_KEY="masarifi_sync_full_v1", editingUuid=null, syncing=false, syncQueued=false, catManual=false, syncRetryTimer=null, syncRetryDelay=5000, syncRetryAttempts=0;
-var APP_VERSION="3.0.9";
+var APP_VERSION="3.1.1";
 var API_BASE="https://masarifi-5r.app.pally.site";
 function toMs(v){var n=typeof v==="number"?v:Date.parse(v);return isFinite(n)&&n>0?Math.round(n):Date.now()}
 function salaryMeta(){try{var m=JSON.parse(localStorage.getItem(SALARY_META_KEY)||"{}");return{updatedAt:+m.updatedAt||0,synced:!!m.synced}}catch(e){return{updatedAt:0,synced:false}}}
@@ -678,6 +691,21 @@ $("logout").onclick=function(){clearSyncRetry();syncQueued=false;api("/api/logou
 window.addEventListener("online",function(){netStatus();clearSyncRetry();syncNow()});
 function netStatus(){$("net").textContent=navigator.onLine?"متصل ☁️":"أوفلاين 📴"}
 window.addEventListener("offline",netStatus);netStatus();
+/* تثبيت التطبيق على الشاشة الرئيسية: زرار واضح بدل الاعتماد على قائمة المتصفح */
+var deferredInstall=null;
+function isStandalone(){return window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true}
+function installDismissed(){try{var t=parseInt(localStorage.getItem("masarifi_install_dismissed_at")||"0",10);return t&&Date.now()-t<7*24*3600*1000}catch(e){return false}}
+function showInstall(){if(!isStandalone()&&!installDismissed())$("installCard").classList.add("show")}
+window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferredInstall=e;showInstall()});
+window.addEventListener("appinstalled",function(){deferredInstall=null;$("installCard").classList.remove("show");toast("اتثبّت ✓ افتح «مصاريفي» من أيقونته على الشاشة الرئيسية")});
+$("installClose").onclick=function(){$("installCard").classList.remove("show");try{localStorage.setItem("masarifi_install_dismissed_at",String(Date.now()))}catch(e){}};
+$("installBtn").onclick=function(){
+ if(deferredInstall){deferredInstall.prompt();deferredInstall.userChoice.then(function(c){if(c.outcome==="accepted"){$("installCard").classList.remove("show")}deferredInstall=null});return}
+ var steps=$("installSteps"),ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+ steps.innerHTML=ios?"على الآيفون: دوس زرار المشاركة ⬆️ تحت في Safari، وبعدين اختار «إضافة إلى الشاشة الرئيسية» (Add to Home Screen)، وبعدين «إضافة».":"من متصفح Chrome: دوس علامة ⋮ فوق، وبعدين اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»، وبعدين «تثبيت». هتلاقي أيقونة «مصاريفي» على شاشتك.";
+ steps.classList.add("show");
+};
+showInstall();
 if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
 $("appVersion").textContent="نسخة التطبيق v"+APP_VERSION;$("date").value=todayStr();render();
 /* مزامنة تلقائية أول ما الصفحة تفتح لو فيه جلسة ونت */

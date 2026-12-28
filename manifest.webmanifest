@@ -27,5 +27,14 @@
       "type": "image/svg+xml",
       "purpose": "any"
     }
+  ],
+  "description": "سجّل مصاريفك بسرعة، حتى من غير نت، وتابع مرتبك وميزانيتك.",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "categories": [
+    "finance",
+    "productivity"
   ]
 }
