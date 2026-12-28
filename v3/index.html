@@ -197,7 +197,7 @@ section.tab{display:none}section.tab.on{display:block;animation:fade .18s}
 <script>
 
 "use strict";
-var KEY="masarifi_offline_v1", BUDGET_KEY="masarifi_offline_budget_v1", SALARY_KEY="masarifi_offline_salary_v1", SALARY_META_KEY="masarifi_offline_salary_meta_v1", TOKEN_KEY="masarifi_token_v1", SINCE_KEY="masarifi_sync_since_v1", FULL_KEY="masarifi_sync_full_v1", editingUuid=null, syncing=false, catManual=false;
+var KEY="masarifi_offline_v1", BUDGET_KEY="masarifi_offline_budget_v1", SALARY_KEY="masarifi_offline_salary_v1", SALARY_META_KEY="masarifi_offline_salary_meta_v1", TOKEN_KEY="masarifi_token_v1", SINCE_KEY="masarifi_sync_since_v1", FULL_KEY="masarifi_sync_full_v1", editingUuid=null, syncing=false, syncQueued=false, catManual=false;
 var API_BASE="https://masarifi-5r.app.pally.site";
 function toMs(v){var n=typeof v==="number"?v:Date.parse(v);return isFinite(n)&&n>0?Math.round(n):Date.now()}
 function salaryMeta(){try{var m=JSON.parse(localStorage.getItem(SALARY_META_KEY)||"{}");return{updatedAt:+m.updatedAt||0,synced:!!m.synced}}catch(e){return{updatedAt:0,synced:false}}}
@@ -607,7 +607,8 @@ function pushSalary(){
  });
 }
 function syncNow(){
- if(syncing)return Promise.resolve(); if(location.protocol==="file:"){syncStatus("المزامنة محتاجة فتح التطبيق من عنوان الموقع، مش من ملف.");return Promise.resolve()}
+ /* تعديل (راتب أو مصروف) أثناء مزامنة شغالة: ما يضيعش، يتعاد تشغيل المزامنة أول ما اللي شغالة تخلص */
+ if(syncing){syncQueued=true;return Promise.resolve()} if(location.protocol==="file:"){syncStatus("المزامنة محتاجة فتح التطبيق من عنوان الموقع، مش من ملف.");return Promise.resolve()}
  if(!localStorage.getItem(TOKEN_KEY)){syncStatus("سجّل دخول الأول عشان المزامنة تشتغل.");return Promise.resolve()}
  if(!navigator.onLine){syncStatus("أوفلاين — المصاريف محفوظة على الجهاز وهتتزامن لما النت يرجع.");return Promise.resolve()}
  syncing=true;syncStatus("بيزامن…");
@@ -618,8 +619,8 @@ function syncNow(){
  var lastFull=parseInt(localStorage.getItem(FULL_KEY)||"0",10)||0;
  var full=!since||(Date.now()-lastFull>24*3600*1000);
  if(full)since=0;
- var conflict=false, salaryPendingServer=false;
- return pullChanges(since).then(function(){
+ var conflict=false, salaryPendingServer=false, firstServerNow=0, syncOk=false;
+ return pullChanges(since).then(function(sn){firstServerNow=sn;
    var pending=load().filter(function(x){return !x.synced});
    var chain=Promise.resolve();
    pending.forEach(function(x){chain=chain.then(function(){
@@ -633,14 +634,18 @@ function syncNow(){
  }).then(function(){return pushSalary()}).then(function(salRes){
    if(salRes==="conflict")conflict=true;
    if(salRes==="pending-server")salaryPendingServer=true;
-   return pullChanges(conflict?0:since);
- }).then(function(serverNow){
+   /* سحب تاني بس عند التعارض عشان نسخة السيرفر الأحدث تكسب؛ غير كده السحب الأول كفاية
+      ونقطة الـsince بتتاخد منه، فالمزامنة ما تعملش GET /api/changes مرتين على الفاضي */
+   return conflict?pullChanges(0):firstServerNow;
+ }).then(function(serverNow){syncOk=true;
    render();
    if(serverNow>0)localStorage.setItem(SINCE_KEY,String(Math.max(0,serverNow-1000)));
    if(full||conflict)localStorage.setItem(FULL_KEY,String(Date.now()));
    syncStatus(salaryPendingServer?"اتزامنت المصاريف ✓ — مزامنة الراتب مستنية نزول الـAPI على السيرفر.":"اتزامن ✓ "+new Date().toLocaleTimeString("ar-EG"));
  }).catch(function(e){syncStatus(e.message==="unauthorized"?"الجلسة خلصت، سجّل دخول تاني.":"المزامنة ما كملتش، المصاريف محفوظة على الجهاز وهنجرب تاني.");})
- .then(function(){syncing=false;});
+ .then(function(){syncing=false;
+   var meta=salaryMeta(), pendingLeft=load().some(function(x){return !x.synced})||(meta.updatedAt&&!meta.synced&&!salaryPendingServer);
+   if(syncOk&&(syncQueued||pendingLeft)){syncQueued=false;syncNow()}else syncQueued=false;});
 }
 $("login").onclick=function(){
  var u=$("username").value.trim(),pw=$("password").value;
