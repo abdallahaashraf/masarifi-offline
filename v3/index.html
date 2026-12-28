@@ -198,8 +198,8 @@ section.tab{display:none}section.tab.on{display:block;animation:fade .18s}
 <script>
 
 "use strict";
-var KEY="masarifi_offline_v1", BUDGET_KEY="masarifi_offline_budget_v1", SALARY_KEY="masarifi_offline_salary_v1", SALARY_META_KEY="masarifi_offline_salary_meta_v1", TOKEN_KEY="masarifi_token_v1", SINCE_KEY="masarifi_sync_since_v1", FULL_KEY="masarifi_sync_full_v1", editingUuid=null, syncing=false, syncQueued=false, catManual=false, syncRetryTimer=null, syncRetryDelay=5000;
-var APP_VERSION="3.0.8";
+var KEY="masarifi_offline_v1", BUDGET_KEY="masarifi_offline_budget_v1", SALARY_KEY="masarifi_offline_salary_v1", SALARY_META_KEY="masarifi_offline_salary_meta_v1", TOKEN_KEY="masarifi_token_v1", SINCE_KEY="masarifi_sync_since_v1", FULL_KEY="masarifi_sync_full_v1", editingUuid=null, syncing=false, syncQueued=false, catManual=false, syncRetryTimer=null, syncRetryDelay=5000, syncRetryAttempts=0;
+var APP_VERSION="3.0.9";
 var API_BASE="https://masarifi-5r.app.pally.site";
 function toMs(v){var n=typeof v==="number"?v:Date.parse(v);return isFinite(n)&&n>0?Math.round(n):Date.now()}
 function salaryMeta(){try{var m=JSON.parse(localStorage.getItem(SALARY_META_KEY)||"{}");return{updatedAt:+m.updatedAt||0,synced:!!m.synced}}catch(e){return{updatedAt:0,synced:false}}}
@@ -570,8 +570,8 @@ function mergeRemote(local,remoteRows){
   if(cur.synced&&inc.updatedAt>=cur.updatedAt)by[inc.uuid]=inc;});
  return Object.keys(by).map(function(k){return by[k]});}
 function syncStatus(t){var el=$("syncStatus");if(el)el.textContent=t}
-function scheduleSyncRetry(){if(syncRetryTimer||!localStorage.getItem(TOKEN_KEY))return;var wait=syncRetryDelay;syncRetryDelay=Math.min(syncRetryDelay*2,60000);syncRetryTimer=setTimeout(function(){syncRetryTimer=null;if(navigator.onLine)syncNow();else scheduleSyncRetry()},wait);return wait}
-function clearSyncRetry(){if(syncRetryTimer){clearTimeout(syncRetryTimer);syncRetryTimer=null}syncRetryDelay=5000}
+function scheduleSyncRetry(){if(syncRetryTimer||!localStorage.getItem(TOKEN_KEY)||syncRetryAttempts>=8)return 0;syncRetryAttempts++;var wait=syncRetryDelay;syncRetryDelay=Math.min(syncRetryDelay*2,60000);syncRetryTimer=setTimeout(function(){syncRetryTimer=null;if(navigator.onLine&&localStorage.getItem(TOKEN_KEY))syncNow()},wait);return wait}
+function clearSyncRetry(){if(syncRetryTimer){clearTimeout(syncRetryTimer);syncRetryTimer=null}syncRetryDelay=5000;syncRetryAttempts=0}
 function api(path,opts){opts=opts||{};var h={"Content-Type":"application/json"};var tok=localStorage.getItem(TOKEN_KEY);if(tok)h.Authorization="Bearer "+tok;
  return fetch(API_BASE+path,{method:opts.method||"GET",headers:h,body:opts.body?JSON.stringify(opts.body):undefined}).then(function(r){
   if(r.status===401){localStorage.removeItem(TOKEN_KEY);throw new Error("unauthorized")}
@@ -650,7 +650,7 @@ function syncNow(){
    if(pendingNow||syncQueued)syncStatus("فيه تعديلات لسه مستنية تتزامن…");
    else syncStatus(salaryPendingServer?"اتزامنت المصاريف ✓ — مزامنة الراتب مستنية نزول الـAPI على السيرفر.":"اتزامن ✓ "+new Date().toLocaleTimeString("ar-EG"));
  }).catch(function(e){if(e.message==="unauthorized"){clearSyncRetry();syncStatus("الجلسة خلصت، سجّل دخول تاني.")}
-   else{var wait=scheduleSyncRetry();syncStatus("المزامنة ما كملتش، بياناتك محفوظة على الجهاز"+(wait?" وهنعيد المحاولة لوحدنا بعد "+Math.round(wait/1000)+" ثانية.":" وهنعيد المحاولة لما النت يرجع."));}})
+   else{var wait=scheduleSyncRetry();syncStatus("المزامنة ما كملتش، بياناتك محفوظة على الجهاز"+(wait?" وهنعيد المحاولة لوحدنا بعد "+Math.round(wait/1000)+" ثانية.":syncRetryAttempts>=8?" وقفنا المحاولات الأوتوماتيك بعد ٨ مرات، دوس «زامن دلوقتي» أو هتتزامن لما النت يرجع.":" وهنعيد المحاولة لما النت يرجع."));}})
  .then(function(){syncing=false;
    var meta=salaryMeta(), pendingLeft=load().some(function(x){return !x.synced})||(meta.updatedAt&&!meta.synced&&!salaryPendingServer);
    if(syncOk&&(syncQueued||pendingLeft)){syncQueued=false;syncNow()}else syncQueued=false;});
@@ -662,7 +662,7 @@ $("login").onclick=function(){
  api("/api/login",{method:"POST",body:{username:u,password:pw}}).then(function(d){
    $("password").value="";
    if(!d.token)throw new Error("no token");
-   localStorage.setItem(TOKEN_KEY,d.token);localStorage.removeItem(SINCE_KEY);localStorage.removeItem(FULL_KEY);syncStatus("دخلت، بيزامن…");return syncNow();
+   localStorage.setItem(TOKEN_KEY,d.token);clearSyncRetry();localStorage.removeItem(SINCE_KEY);localStorage.removeItem(FULL_KEY);syncStatus("دخلت، بيزامن…");return syncNow();
  }).catch(function(){$("password").value="";syncStatus("الدخول ما نجحش، راجع البيانات والنت.");});};
 $("signup").onclick=function(){
  var u=$("username").value.trim(),pw=$("password").value;
@@ -671,10 +671,10 @@ $("signup").onclick=function(){
  api("/api/signup",{method:"POST",body:{username:u,password:pw}}).then(function(d){
    $("password").value="";
    if(!d.token)throw new Error("no token");
-   localStorage.setItem(TOKEN_KEY,d.token);localStorage.removeItem(SINCE_KEY);localStorage.removeItem(FULL_KEY);syncStatus("الحساب اتعمل، بيزامن…");return syncNow();
+   localStorage.setItem(TOKEN_KEY,d.token);clearSyncRetry();localStorage.removeItem(SINCE_KEY);localStorage.removeItem(FULL_KEY);syncStatus("الحساب اتعمل، بيزامن…");return syncNow();
  }).catch(function(){$("password").value="";syncStatus("إنشاء الحساب ما نجحش — يمكن اسم المستخدم متاخد، جرّب اسم تاني.");});};
-$("syncNow").onclick=function(){syncNow()};
-$("logout").onclick=function(){api("/api/logout",{method:"POST"}).catch(function(){}).then(function(){localStorage.removeItem(TOKEN_KEY);localStorage.removeItem(SINCE_KEY);localStorage.removeItem(FULL_KEY);syncStatus("خرجت. المصاريف لسه على الجهاز.");});};
+$("syncNow").onclick=function(){clearSyncRetry();syncNow()};
+$("logout").onclick=function(){clearSyncRetry();syncQueued=false;api("/api/logout",{method:"POST"}).catch(function(){}).then(function(){localStorage.removeItem(TOKEN_KEY);localStorage.removeItem(SINCE_KEY);localStorage.removeItem(FULL_KEY);syncStatus("خرجت. المصاريف لسه على الجهاز.");});};
 window.addEventListener("online",function(){netStatus();clearSyncRetry();syncNow()});
 function netStatus(){$("net").textContent=navigator.onLine?"متصل ☁️":"أوفلاين 📴"}
 window.addEventListener("offline",netStatus);netStatus();
