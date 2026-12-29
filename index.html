@@ -96,6 +96,12 @@ section.tab{display:none}section.tab.on{display:block;animation:fade .18s}
 #toast{position:fixed;bottom:92px;inset-inline:14px;max-width:652px;margin:auto;background:#14231b;color:#fff;border-radius:16px;padding:13px 16px;display:none;align-items:center;justify-content:space-between;gap:10px;z-index:30;box-shadow:var(--shadow);font-weight:700}
 #toast.show{display:flex}#toast button{background:#ffd166;color:#14231b;padding:8px 14px}
 .fab{position:fixed;bottom:92px;inset-inline-end:18px;width:62px;height:62px;border-radius:50%;font-size:32px;line-height:1;background:var(--brand);color:#fff;box-shadow:0 10px 28px rgba(13,92,58,.4);z-index:25}
+.daily-safe{background:linear-gradient(135deg,var(--soft),var(--card))}
+.daily-value{font-size:34px;font-weight:900;color:var(--brand2);line-height:1.2}
+html[data-theme="dark"] .daily-value{color:#7fd6a8}
+.preview{background:var(--soft);border:1.5px dashed var(--brand);border-radius:16px;padding:14px;margin-top:12px}
+.empty svg{width:84px;height:84px;display:block;margin:0 auto 8px}
+.sub-status{font-weight:800}
 @media(max-width:420px){.month .value{font-size:34px}.stat b{font-size:15px}.item{gap:8px;padding:11px 12px}.item .left{gap:9px}.cat-ico{width:38px;height:38px;font-size:18px;border-radius:12px}.item .amount{font-size:15px}.item .ops button{padding:5px 7px;font-size:12px}}
 </style>
 </head>
@@ -117,6 +123,7 @@ section.tab{display:none}section.tab.on{display:block;animation:fade .18s}
  </div>
 </header>
 <div id="alert" class="alert"></div>
+<div id="subAlert" class="alert"></div>
 <div id="installCard" class="install">
  <h2>📱 ثبّت «مصاريفي» على تليفونك</h2>
  <p>دوس الزرار مرة واحدة، وهتلاقي أيقونة التطبيق على الشاشة الرئيسية. بعدها افتحه من الأيقونة زي أي تطبيق، وهيشتغل أوفلاين ونفس بياناتك زي ما هي.</p>
@@ -125,6 +132,25 @@ section.tab{display:none}section.tab.on{display:block;animation:fade .18s}
 </div>
 
 <section id="tab-home" class="tab on">
+ <div class="card daily-safe">
+  <h2>🧮 أقدر أصرف كام النهاردة؟</h2>
+  <div class="daily-value" id="dailySafeValue">—</div>
+  <p class="muted" id="dailySafeText"></p>
+ </div>
+ <div class="card">
+  <h2>✍️ اكتبها جملة</h2>
+  <p class="muted">مثال: «صرفت ٥٠ مواصلات» أو «50 أكل امبارح». هنوريك اللي فهمناه الأول، ومفيش حاجة هتتسجل غير لما تأكد.</p>
+  <div class="row"><input id="sentence" type="text" placeholder="صرفت ٥٠ مواصلات"><button id="parseSentenceBtn" type="button" class="secondary" style="flex:none">افهمها</button></div>
+  <p class="muted" id="sentenceMsg"></p>
+  <div id="sentencePreview" class="preview" style="display:none">
+   <b>كده صح؟ راجع وعدّل لو حابب، وبعدين أكّد:</b>
+   <label for="previewAmount">كام؟ (جنيه)</label><input id="previewAmount" type="text" inputmode="decimal">
+   <label for="previewWhat">صرفت في إيه؟</label><input id="previewWhat" type="text">
+   <label for="previewCat">التصنيف</label><select id="previewCat"><option>مواصلات</option><option>أكل</option><option>قهوة</option><option>شغل</option><option>بيت</option><option>صحة</option><option>أخرى</option></select>
+   <label for="previewDate">اليوم</label><input id="previewDate" type="date">
+   <div class="actions"><button id="confirmSentence" type="button">أيوه، سجّل ✓</button><button id="cancelSentence" type="button" class="secondary">إلغاء</button></div>
+  </div>
+ </div>
  <div class="card">
   <h2 id="formTitle">➕ مصروف جديد</h2>
   <div class="quick">
@@ -168,11 +194,29 @@ section.tab{display:none}section.tab.on{display:block;animation:fade .18s}
  </div><p class="muted" id="weekly"></p></div>
 </section>
 
+<section id="tab-subs" class="tab">
+ <div class="card">
+  <h2>🔁 اشتراكاتي الشهرية</h2>
+  <p class="muted">حط اشتراكاتك الثابتة (نت، موبايل، إيجار…) وهنحجزها من حساب «أقدر أصرف كام النهاردة؟» ونفكّرك قبلها بيوم ويوم الاستحقاق. لما تدفع دوس «سجّل» فتتسجل مصروف عادي.</p>
+  <label for="subName">الاسم</label><input id="subName" type="text" placeholder="مثال: نت البيت">
+  <div class="row">
+   <div><label for="subAmount">كام؟ (جنيه)</label><input id="subAmount" type="text" inputmode="decimal" placeholder="مثال: 300"></div>
+   <div><label for="subDay">يوم كام في الشهر؟</label><input id="subDay" type="number" min="1" max="31" inputmode="numeric" placeholder="مثال: 15"></div>
+  </div>
+  <label for="subCat">التصنيف</label><select id="subCat"><option>مواصلات</option><option>أكل</option><option>قهوة</option><option>شغل</option><option>بيت</option><option>صحة</option><option>أخرى</option></select>
+  <div class="actions"><button id="saveSub" type="button">حفظ الاشتراك ✓</button><button id="cancelSubEdit" type="button" class="secondary" style="display:none">إلغاء التعديل</button></div>
+ </div>
+ <div id="subList"></div>
+</section>
+
 <section id="tab-more" class="tab">
  <div class="card">
   <h2>💰 راتبي</h2>
-  <p class="muted">اكتب راتبك، وكل مصروف تسجّله الشهر ده هيتخصم منه ويبان الفاضل. تقدر تعدّل الراتب في أي وقت: زوّده أو قلّله واحفظ.</p>
-  <div class="row"><input id="salary" type="text" inputmode="decimal" placeholder="مثال: 8000"><button id="saveSalary" type="button" class="secondary">حفظ</button></div>
+  <p class="muted">اكتب راتبك وحدّد ده راتب شهر كام، ومصاريف نفس الشهر هتتخصم منه ويبان الفاضل. تقدر تعدّل الراتب أو شهره في أي وقت واحفظ.</p>
+  <label for="salary">الراتب (جنيه)</label>
+  <div class="row"><input id="salary" type="text" inputmode="decimal" placeholder="مثال: 8000"></div>
+  <label for="salaryMonth">ده راتب شهر كام؟</label>
+  <div class="row"><input id="salaryMonth" type="month"><button id="saveSalary" type="button" class="secondary">حفظ</button></div>
   <p class="muted" id="salaryRemaining"></p>
  </div>
  <div class="card">
@@ -206,17 +250,22 @@ section.tab{display:none}section.tab.on{display:block;animation:fade .18s}
  <button type="button" data-tab="home" class="on"><span class="ico">🏠</span>الرئيسية</button>
  <button type="button" data-tab="list"><span class="ico">🧾</span>المصاريف</button>
  <button type="button" data-tab="reports"><span class="ico">📊</span>التقارير</button>
+ <button type="button" data-tab="subs"><span class="ico">🔁</span>اشتراكات</button>
  <button type="button" data-tab="more"><span class="ico">⚙️</span>المزيد</button>
 </div></nav>
 <script>
 
 "use strict";
-var KEY="masarifi_offline_v1", BUDGET_KEY="masarifi_offline_budget_v1", SALARY_KEY="masarifi_offline_salary_v1", SALARY_META_KEY="masarifi_offline_salary_meta_v1", TOKEN_KEY="masarifi_token_v1", SINCE_KEY="masarifi_sync_since_v1", FULL_KEY="masarifi_sync_full_v1", editingUuid=null, syncing=false, syncQueued=false, catManual=false, syncRetryTimer=null, syncRetryDelay=5000, syncRetryAttempts=0;
-var APP_VERSION="3.1.1";
+var KEY="masarifi_offline_v1", BUDGET_KEY="masarifi_offline_budget_v1", SALARY_KEY="masarifi_offline_salary_v1", SALARY_META_KEY="masarifi_offline_salary_meta_v1", SALARY_MONTH_KEY="masarifi_offline_salary_month_v1", TOKEN_KEY="masarifi_token_v1", SINCE_KEY="masarifi_sync_since_v1", FULL_KEY="masarifi_sync_full_v1", SUBS_KEY="masarifi_subscriptions_v1", editingUuid=null, editingSubUuid=null, pendingSentence=null, notifiedSubs={}, syncing=false, syncQueued=false, catManual=false, syncRetryTimer=null, syncRetryDelay=5000, syncRetryAttempts=0;
+var APP_VERSION="3.2.2";
 var API_BASE="https://masarifi-5r.app.pally.site";
 function toMs(v){var n=typeof v==="number"?v:Date.parse(v);return isFinite(n)&&n>0?Math.round(n):Date.now()}
 function salaryMeta(){try{var m=JSON.parse(localStorage.getItem(SALARY_META_KEY)||"{}");return{updatedAt:+m.updatedAt||0,synced:!!m.synced}}catch(e){return{updatedAt:0,synced:false}}}
-function setSalaryLocal(amount,updatedAt,synced){if(amount>0)localStorage.setItem(SALARY_KEY,String(amount));else localStorage.removeItem(SALARY_KEY);localStorage.setItem(SALARY_META_KEY,JSON.stringify({updatedAt:updatedAt,synced:!!synced}));var inp=$("salary");if(inp)inp.value=amount>0?amount:""}
+function validSalaryMonth(v){return typeof v==="string"&&/^\d{4}-(0[1-9]|1[0-2])$/.test(v)}
+function salaryMonth(){var v=localStorage.getItem(SALARY_MONTH_KEY)||"";return validSalaryMonth(v)?v:""}
+function salaryMonthLabel(ym){if(!validSalaryMonth(ym))return"";var names=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];return names[+ym.slice(5,7)-1]+" "+(+ym.slice(0,4)).toLocaleString("ar-EG",{useGrouping:false})}
+function currentMonthKey(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")}
+function setSalaryLocal(amount,updatedAt,synced,month){if(amount>0)localStorage.setItem(SALARY_KEY,String(amount));else localStorage.removeItem(SALARY_KEY);if(month!==undefined){if(amount>0&&validSalaryMonth(month))localStorage.setItem(SALARY_MONTH_KEY,month);else localStorage.removeItem(SALARY_MONTH_KEY)}localStorage.setItem(SALARY_META_KEY,JSON.stringify({updatedAt:updatedAt,synced:!!synced}));var inp=$("salary");if(inp)inp.value=amount>0?amount:"";var minp=$("salaryMonth");if(minp)minp.value=amount>0?(salaryMonth()||currentMonthKey()):currentMonthKey()}
 function $(id){return document.getElementById(id)}
 function uid(){return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():"id-"+Date.now()+"-"+Math.random().toString(16).slice(2)}
 function parseAmount(v){
@@ -257,7 +306,7 @@ function store(items){localStorage.setItem(KEY,JSON.stringify(items))}
 function money(n){return Number(n||0).toLocaleString("ar-EG",{maximumFractionDigits:2})+" جنيه"}
 function todayStr(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function parseDate(s){var p=s.split("-");return new Date(+p[0],+p[1]-1,+p[2])}
-function guessCat(text){var rules=[["مواصلات",["مواصلات","تاكسي","أوبر","مترو","بنزين"]],["قهوة",["قهوة","كوفي","شاي"]],["أكل",["أكل","اكل","فطار","غدا","عشا","مطعم"]],["شغل",["شغل","طباعة","أدوات"]],["بيت",["بيت","إيجار","كهربا","ميه"]],["صحة",["دوا","صيدلية","دكتور"]]];for(var i=0;i<rules.length;i++){for(var j=0;j<rules[i][1].length;j++){if(text.indexOf(rules[i][1][j])>-1)return rules[i][0]}}return "أخرى"}
+function guessCat(text){var rules=[["مواصلات",["مواصلات","تاكسي","تاكسى","أوبر","اوبر","مترو","بنزين","ميكروباص","أتوبيس","اتوبيس","توكتوك","سولار"]],["قهوة",["قهوة","قهوه","كوفي","شاي","نسكافيه","كابتشينو"]],["أكل",["أكل","اكل","أكلت","فطار","فطور","غدا","غداء","عشا","عشاء","مطعم","سندوتش","فراخ","لحمة","لحمه","خضار","فاكهة","عيش","جبنة","بيض","لبن","رز","مكرونة"]],["شغل",["شغل","طباعة","أدوات","ادوات","موقع","مستخلص","حصر"]],["بيت",["بيت","إيجار","ايجار","كهربا","كهرباء","ميه","مياه","غاز","فاتورة","نت","انترنت","إنترنت","موبايل","شحن","سوبر ماركت","سوبرماركت","بقالة"]],["صحة",["دوا","دواء","علاج","صيدلية","صيدليه","دكتور","مستشفى","تحاليل","كشف"]]];for(var i=0;i<rules.length;i++){for(var j=0;j<rules[i][1].length;j++){if(text.indexOf(rules[i][1][j])>-1)return rules[i][0]}}return "أخرى"}
 function download(name,text,type){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)}
 var CATS={"مواصلات":{ico:"🚕",color:"#f59e0b",bg:"#fef3c7"},"أكل":{ico:"🍽️",color:"#ef4444",bg:"#fee2e2"},"قهوة":{ico:"☕",color:"#92400e",bg:"#fde68a"},"شغل":{ico:"💼",color:"#2563eb",bg:"#dbeafe"},"بيت":{ico:"🏠",color:"#7c3aed",bg:"#ede9fe"},"صحة":{ico:"💊",color:"#db2777",bg:"#fce7f3"},"أخرى":{ico:"📦",color:"#64748b",bg:"#e2e8f0"}};
 var filterCat="الكل", toastTimer=null, undoUuid=null;
@@ -320,11 +369,137 @@ function itemEl(x){
  div.appendChild(left);div.appendChild(right);
  return div;
 }
+var EMPTY_SVG="<svg viewBox='0 0 120 120' role='img' aria-label='فلوسي فين؟'><circle cx='46' cy='70' r='34' fill='#ffd166' stroke='#e0a800' stroke-width='5'/><circle cx='46' cy='70' r='24' fill='none' stroke='#e0a800' stroke-width='3'/><text x='46' y='82' font-size='34' font-weight='bold' text-anchor='middle' fill='#8a5a00'>ج</text><circle cx='74' cy='46' r='27' fill='rgba(20,122,77,.14)' stroke='#147a4d' stroke-width='8'/><line x1='93' y1='66' x2='110' y2='86' stroke='#0d5c3a' stroke-width='11' stroke-linecap='round'/></svg>";
 function emptyEl(msg){
  var d=document.createElement("div");d.className="empty";
- d.innerHTML="<span class='big'>🧾</span>"+msg;
+ d.innerHTML=EMPTY_SVG+msg;
  return d;
 }
+/* ===== v3.2.0: إدخال بجملة + أقدر أصرف كام النهاردة + اشتراكات شهرية (كله محلي) ===== */
+function dateStrOf(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function monthKeyOf(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")}
+function daysInMonth(y,m){return new Date(y,m+1,0).getDate()}
+/* تحليل جملة محليًا: «صرفت ٥٠ مواصلات» / «50 أكل امبارح». بيرجع null لو مفيش مبلغ، ومبيحفظش حاجة. */
+function parseSentence(text,today){
+ var raw=String(text||"").trim();if(!raw)return null;
+ var norm=raw.replace(/[\u0660-\u0669]/g,function(d){return String(d.charCodeAt(0)-0x660)})
+             .replace(/[\u06f0-\u06f9]/g,function(d){return String(d.charCodeAt(0)-0x6f0)})
+             .replace(/\u066b/g,".").replace(/\u066c/g,",");
+ var m=norm.match(/\d[\d.,]*/);if(!m)return null;
+ var amount=parseAmount(m[0]);if(!(amount>0)||!isFinite(amount))return null;
+ var base=today?new Date(today.getFullYear(),today.getMonth(),today.getDate()):parseDate(todayStr());
+ var offset=0;
+ if(/أول\s*امبارح|اول\s*امبارح/.test(norm))offset=-2;
+ else if(/امبارح|أمس|البارح/.test(norm))offset=-1;
+ var when=new Date(base);when.setDate(when.getDate()+offset);
+ var what=norm.replace(m[0]," ")
+  .replace(/أول\s*امبارح|اول\s*امبارح|امبارح|أمس|البارح|النهاردة|النهارده|اليوم|دلوقتي/g," ")
+  .replace(/^(صرفت|دفعت|اشتريت|جبت|كلفتني|خدت)\s+/,"")
+  .replace(/(?:^|\s)(جنيه|جنيها|جنيهاً|ج)(?=[\s،,.:؛]|$)/g," ")
+  .replace(/\s+/g," ").trim().replace(/^[-–—:،,]+|[-–—:،,]+$/g,"").trim();
+ var cat=guessCat(what||raw);
+ if(!what)what=cat!=="أخرى"?cat:"مصروف";
+ return{amount:amount,what:what,cat:cat,date:dateStrOf(when)};
+}
+/* الاشتراكات: مفتاح جديد لوحده، نفس فكرة المصاريف (uuid + updatedAt + deleted) عشان المزامنة بعدين */
+function validSub(x){return x&&typeof x==="object"&&typeof x.name==="string"&&x.name.trim()!==""&&isFinite(parseAmount(x.amount))&&parseAmount(x.amount)>0&&+x.day>=1&&+x.day<=31}
+function normalizeSubs(rows){var seen={};return (Array.isArray(rows)?rows:[]).filter(validSub).map(function(x){
+ var u=(typeof x.uuid==="string"&&x.uuid)?x.uuid:uid();if(seen[u])u=uid();seen[u]=true;
+ var paid={};if(x.paidMonths&&typeof x.paidMonths==="object")Object.keys(x.paidMonths).forEach(function(k){if(x.paidMonths[k])paid[k]=true});
+ return{uuid:u,name:x.name.trim(),amount:parseAmount(x.amount),day:Math.min(31,Math.max(1,Math.round(+x.day))),cat:(typeof x.cat==="string"&&CATS[x.cat])?x.cat:"أخرى",paidMonths:paid,updatedAt:toMs(x.updatedAt),deleted:x.deleted===true};
+})}
+function loadSubs(){try{var a=JSON.parse(localStorage.getItem(SUBS_KEY)||"[]");return Array.isArray(a)?normalizeSubs(a):[]}catch(e){return[]}}
+function storeSubs(items){localStorage.setItem(SUBS_KEY,JSON.stringify(items))}
+function subDueDay(sub,today){return Math.min(sub.day,daysInMonth(today.getFullYear(),today.getMonth()))}
+function isSubPaid(sub,today){return !!(sub.paidMonths&&sub.paidMonths[monthKeyOf(today)])}
+/* اللي لسه مستحق الشهر ده ومتدفعش (حتى لو يومه عدّى) بيتحجز من حساب اليوم؛ المدفوع خلاص اتخصم كمصروف فمش بيتحسب مرتين */
+function upcomingSubsTotal(subs,today){return subs.filter(function(x){return !x.deleted&&!isSubPaid(x,today)}).reduce(function(s,x){return s+(+x.amount||0)},0)}
+function dailySafeCalc(salary,monthSpent,subs,today){
+ var daysLeft=daysInMonth(today.getFullYear(),today.getMonth())-today.getDate()+1;
+ var upcoming=upcomingSubsTotal(subs||[],today);
+ if(!(salary>0))return{state:"no-salary",perDay:0,remainder:0,upcoming:upcoming,daysLeft:daysLeft,net:0};
+ var remainder=salary-monthSpent, net=remainder-upcoming;
+ return{state:net<0?"negative":"ok",perDay:net/daysLeft,remainder:remainder,upcoming:upcoming,daysLeft:daysLeft,net:net};
+}
+function subAlertState(sub,today){
+ if(sub.deleted||isSubPaid(sub,today))return null;
+ var due=subDueDay(sub,today), diff=due-today.getDate();
+ if(diff===1)return"tomorrow";if(diff===0)return"today";if(diff<0)return"overdue";return null;
+}
+function renderDailySafe(salary,month,today,salMonth){
+ var v=$("dailySafeValue"),t=$("dailySafeText");if(!v||!t)return;
+ if(salary>0&&validSalaryMonth(salMonth)&&salMonth!==monthKeyOf(today)){v.textContent="—";t.textContent="الراتب اللي كاتبه ده بتاع شهر "+salaryMonthLabel(salMonth)+"، فمش هنحسب منه مصروف النهاردة. لما ييجي راتب الشهر الحالي حدّثه من «المزيد» وهنحسب لك على طول.";return}
+ var r=dailySafeCalc(salary,month,loadSubs(),today);
+ if(r.state==="no-salary"){v.textContent="—";t.textContent="اكتب راتبك من «المزيد» عشان نحسب لك تقدر تصرف كام كل يوم لآخر الشهر.";return}
+ if(r.state==="negative"){
+  v.textContent=money(0);
+  t.textContent="⚠️ اللي فاضل من راتبك "+money(r.remainder)+" مش مكفي الاشتراكات اللي لسه مستحقة الشهر ده ("+money(r.upcoming)+") — ناقص "+money(-r.net)+". حاول ما تصرفش زيادة لحد ما يعدّي الشهر.";
+  return;
+ }
+ v.textContent=money(r.perDay);
+ t.textContent="فاضل من راتبك "+money(r.remainder)+(r.upcoming>0?"، محجوز منه "+money(r.upcoming)+" اشتراكات لسه مستحقة الشهر ده،":"")+" والباقي متقسم على "+r.daysLeft.toLocaleString("ar-EG")+" يوم لآخر الشهر (بما فيهم النهاردة).";
+}
+function registerSub(uuid){
+ var today=new Date(), subs=loadSubs(), sub=null;
+ subs.forEach(function(x){if(x.uuid===uuid)sub=x});
+ if(!sub||sub.deleted||isSubPaid(sub,today))return;
+ var items=load();
+ items.push({uuid:uid(),date:todayStr(),what:sub.name,amount:sub.amount,cat:sub.cat,updatedAt:Date.now(),deleted:false,synced:false});
+ store(items);
+ storeSubs(subs.map(function(x){
+  if(x.uuid!==uuid)return x;
+  var paid=Object.assign({},x.paidMonths);paid[monthKeyOf(today)]=true;
+  return Object.assign({},x,{paidMonths:paid,updatedAt:Date.now()});
+ }));
+ render();syncNow();toast("اتسجل «"+sub.name+"» مصروف النهارده ✓");
+}
+function renderSubs(today){
+ var wrap=$("subList");if(!wrap)return;
+ var subs=loadSubs().filter(function(x){return !x.deleted}).sort(function(a,b){return subDueDay(a,today)-subDueDay(b,today)});
+ wrap.innerHTML="";
+ if(!subs.length)wrap.appendChild(emptyEl("لسه مفيش اشتراكات. ضيف أول اشتراك من فوق 👆"));
+ var alerts=[];
+ subs.forEach(function(sub){
+  var m=catMeta(sub.cat), due=subDueDay(sub,today), paid=isSubPaid(sub,today), st=subAlertState(sub,today);
+  if(st==="tomorrow")alerts.push("🔔 بكرة استحقاق «"+sub.name+"» ("+money(sub.amount)+").");
+  if(st==="today")alerts.push("🔔 النهاردة استحقاق «"+sub.name+"» ("+money(sub.amount)+") — دوس «سجّل» لما تدفع.");
+  if((st==="tomorrow"||st==="today")&&typeof Notification!=="undefined"&&Notification.permission==="granted"){
+   var nk=sub.uuid+"|"+todayStr()+"|"+st;
+   if(!notifiedSubs[nk]){notifiedSubs[nk]=true;try{new Notification("مصاريفي — اشتراك مستحق",{body:alerts[alerts.length-1]})}catch(e){}}
+  }
+  var div=document.createElement("div");div.className="item";
+  var left=document.createElement("div");left.className="left";
+  var ico=document.createElement("div");ico.className="cat-ico";ico.style.background=m.bg;ico.textContent=m.ico;
+  var texts=document.createElement("div");texts.className="texts";
+  var title=document.createElement("b");title.textContent=sub.name;title.title=sub.name;
+  var status=paid?"مدفوع الشهر ده ✓":st==="today"?"مستحق النهاردة 🔔":st==="tomorrow"?"مستحق بكرة 🔔":st==="overdue"?"متأخر من يوم "+due.toLocaleString("ar-EG")+" ⚠️":"يوم "+due.toLocaleString("ar-EG")+" من كل شهر";
+  var meta=document.createElement("div");meta.className="meta";meta.textContent=sub.cat+" • "+status;
+  texts.appendChild(title);texts.appendChild(meta);left.appendChild(ico);left.appendChild(texts);
+  var right=document.createElement("div");right.className="right";
+  var amt=document.createElement("div");amt.className="amount";amt.textContent=money(sub.amount);
+  var ops=document.createElement("div");ops.className="ops";
+  if(!paid&&today.getDate()>=due){
+   var reg=document.createElement("button");reg.type="button";reg.className="small";reg.textContent="سجّل";
+   reg.onclick=(function(u){return function(){registerSub(u)}})(sub.uuid);ops.appendChild(reg);
+  }
+  var edit=document.createElement("button");edit.type="button";edit.className="secondary small";edit.textContent="تعديل";
+  edit.onclick=(function(x){return function(){
+   editingSubUuid=x.uuid;$("subName").value=x.name;$("subAmount").value=x.amount;$("subDay").value=x.day;$("subCat").value=x.cat;
+   $("saveSub").textContent="حفظ التعديل ✓";$("cancelSubEdit").style.display="";showTab("subs");window.scrollTo({top:0,behavior:"smooth"});
+  }})(sub);
+  var del=document.createElement("button");del.type="button";del.className="danger";del.textContent="حذف";
+  del.onclick=(function(u){return function(){
+   storeSubs(loadSubs().map(function(y){return y.uuid===u?Object.assign({},y,{deleted:true,updatedAt:Date.now()}):y}));
+   render();toast("اتحذف الاشتراك");
+  }})(sub.uuid);
+  ops.appendChild(edit);ops.appendChild(del);
+  right.appendChild(amt);right.appendChild(ops);div.appendChild(left);div.appendChild(right);
+  wrap.appendChild(div);
+ });
+ var banner=$("subAlert");
+ if(banner){banner.textContent=alerts.join(" ");banner.className="alert"+(alerts.length?" show":"")}
+}
+
 function render(){
  var all=load();
  var items=all.filter(function(x){return !x.deleted}).sort(function(a,b){return b.date.localeCompare(a.date)||b.updatedAt-a.updatedAt});
@@ -332,9 +507,10 @@ function render(){
  var startWeek=new Date(startToday); startWeek.setDate(startWeek.getDate()-((startWeek.getDay()+1)%7));
  var startLastWeek=new Date(startWeek); startLastWeek.setDate(startLastWeek.getDate()-7);
  var startTodayPlus1=new Date(startToday.getTime()+864e5);
- var today=0,week=0,lastWeek=0,month=0,byCat={},monthByCat={},monthCount=0,biggest=null;
+ var today=0,week=0,lastWeek=0,month=0,salarySpent=0,salMonth=salaryMonth(),byCat={},monthByCat={},monthCount=0,biggest=null;
  var last7=[];for(var i=6;i>=0;i--){var dd=new Date(startToday);dd.setDate(dd.getDate()-i);last7.push({date:dd,total:0})}
  items.forEach(function(x){var d=parseDate(x.date),amt=+x.amount||0;
+  if(salMonth&&x.date.slice(0,7)===salMonth)salarySpent+=amt;
   if(d>=startToday&&d<startTodayPlus1)today+=amt;
   if(d>=startWeek&&d<startTodayPlus1){week+=amt;byCat[x.cat]=(byCat[x.cat]||0)+amt}
   if(d>=startLastWeek&&d<startWeek)lastWeek+=amt;
@@ -370,16 +546,19 @@ function render(){
  }
  var salary=parseAmount(localStorage.getItem(SALARY_KEY)||"0")||0;
  if(salary&&!$("salary").value)$("salary").value=salary;
+ if(!$("salaryMonth").value)$("salaryMonth").value=salMonth||currentMonthKey();
  if(salary>0){
-  var left=salary-month;
+  var spentForSalary=salMonth?salarySpent:month, left=salary-spentForSalary;
+  var salLabel=salMonth?"راتب شهر "+salaryMonthLabel(salMonth):"راتبك (لسه ما حددتش ده راتب شهر كام)";
   $("salaryText").textContent=left>=0
-   ?"💰 راتبك "+money(salary)+" — صرفت الشهر ده "+money(month)+" — فاضل من الراتب "+money(left)
-   :"💰 راتبك "+money(salary)+" — صرفت الشهر ده "+money(month)+" — عدّيت الراتب بـ "+money(-left)+" ⚠️";
-  $("salaryRemaining").textContent=left>=0?"الفاضل من راتبك الشهر ده: "+money(left):"عدّيت راتبك الشهر ده بـ "+money(-left)+" ⚠️";
+   ?"💰 "+salLabel+" "+money(salary)+" — صرفت في الشهر ده "+money(spentForSalary)+" — فاضل من الراتب "+money(left)
+   :"💰 "+salLabel+" "+money(salary)+" — صرفت في الشهر ده "+money(spentForSalary)+" — عدّيت الراتب بـ "+money(-left)+" ⚠️";
+  $("salaryRemaining").textContent=(left>=0?"الفاضل من ":"عدّيت ")+salLabel+(left>=0?": "+money(left):" بـ "+money(-left)+" ⚠️")+(salMonth?"":" — حدّد شهره من الخانة اللي فوق واحفظ.");
  }else{
-  $("salaryText").textContent="اكتب راتبك من «المزيد» وكل مصروف هيتخصم منه.";
+  $("salaryText").textContent="اكتب راتبك وده راتب شهر كام من «المزيد» ومصاريف نفس الشهر هتتخصم منه.";
   $("salaryRemaining").textContent="";
  }
+ renderDailySafe(salary,month,now,salMonth);renderSubs(now);
  var alert=$("alert");alert.className="alert";
  if(budget>0&&month>budget){alert.textContent="⚠️ عدّيت ميزانية الشهر بـ "+money(month-budget)+". خفّف شوية باقي الشهر.";alert.className="alert show"}
  else if(budget>0&&month>=budget*0.8&&month<budget){alert.textContent="قربت تخلص ميزانية الشهر — فاضل "+money(budget-month)+".";alert.className="alert show"}
@@ -505,10 +684,10 @@ $("amount").addEventListener("keydown",function(e){if(e.key==="Enter")$("save").
 $("what").addEventListener("keydown",function(e){if(e.key==="Enter")$("amount").focus()});
 $("cancel").onclick=function(){resetForm()};
 $("saveBudget").onclick=function(){var b=parseAmount($("budget").value);if(!(b>0)){alert("اكتب ميزانية أكبر من صفر.");return}localStorage.setItem(BUDGET_KEY,String(b));render();toast("اتحفظت الميزانية ✓")};
-$("saveSalary").onclick=function(){var s=parseAmount($("salary").value);if(!(s>=0)||!isFinite(s)){alert("اكتب راتب صح، أو صفر عشان تمسحه.");return}setSalaryLocal(s,Date.now(),false);render();toast(s>0?"اتحفظ الراتب ✓":"اتمسح الراتب ✓");syncNow()};
+$("saveSalary").onclick=function(){var s=parseAmount($("salary").value),m=$("salaryMonth").value;if(!(s>=0)||!isFinite(s)){alert("اكتب راتب صح، أو صفر عشان تمسحه.");return}if(s>0&&!validSalaryMonth(m)){alert("حدّد ده راتب شهر كام الأول.");return}setSalaryLocal(s,Date.now(),false,s>0?m:"");render();toast(s>0?"اتحفظ راتب شهر "+salaryMonthLabel(m)+" ✓":"اتمسح الراتب ✓");syncNow()};
 $("csv").onclick=function(){var rows=[["اليوم","صرفت في إيه","كام","التصنيف"]].concat(load().filter(function(x){return !x.deleted}).map(function(x){return[x.date,x.what,x.amount,x.cat]}));
  download("masarifi.csv","\ufeff"+rows.map(function(r){return r.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(",")}).join("\n"),"text/csv;charset=utf-8")};
-$("backup").onclick=function(){download("masarifi-backup.json",JSON.stringify({items:load(),budget:localStorage.getItem(BUDGET_KEY)||"",salary:localStorage.getItem(SALARY_KEY)||"",salaryUpdatedAt:salaryMeta().updatedAt},null,2),"application/json")};
+$("backup").onclick=function(){download("masarifi-backup.json",JSON.stringify({items:load(),budget:localStorage.getItem(BUDGET_KEY)||"",salary:localStorage.getItem(SALARY_KEY)||"",salaryUpdatedAt:salaryMeta().updatedAt,salaryMonth:salaryMonth(),subscriptions:loadSubs()},null,2),"application/json")};
 function parseCSV(text){
  text=text.replace(/^\ufeff/,"");var rows=[],row=[],cell="",q=false;
  for(var i=0;i<text.length;i++){var c=text[i];
@@ -572,7 +751,7 @@ function importSiteCSV(text){
 $("restore").addEventListener("change",function(){var f=$("restore").files[0];if(!f)return;var r=new FileReader();
  r.onload=function(){var text=String(r.result||"");
   if(/\.csv$/i.test(f.name)||text.trim().charAt(0)!=="{"){try{importSiteCSV(text)}catch(e){alert("الملف ده مش CSV صحيح من الموقع.")}return}
-  try{var d=JSON.parse(text);if(!d||!Array.isArray(d.items))throw 0;var clean=normalize(d.items);store(clean);var b=parseAmount(d.budget);if(isFinite(b)&&b>0)localStorage.setItem(BUDGET_KEY,String(b));var sal=parseAmount(d.salary);if(isFinite(sal)&&sal>0)setSalaryLocal(sal,+d.salaryUpdatedAt||Date.now(),false);render();syncNow();var skipped=d.items.length-clean.length;alert("تم الاسترجاع: "+clean.length+" مصروف"+(skipped?"، واتخطّينا "+skipped+" سطر ناقص أو غلط.":"."))}catch(e){alert("الملف ده مش نسخة احتياطية صحيحة.")}};r.readAsText(f)});
+  try{var d=JSON.parse(text);if(!d||!Array.isArray(d.items))throw 0;var clean=normalize(d.items);store(clean);var b=parseAmount(d.budget);if(isFinite(b)&&b>0)localStorage.setItem(BUDGET_KEY,String(b));var sal=parseAmount(d.salary);if(isFinite(sal)&&sal>0)setSalaryLocal(sal,+d.salaryUpdatedAt||Date.now(),false,validSalaryMonth(d.salaryMonth)?d.salaryMonth:undefined);if(Array.isArray(d.subscriptions))storeSubs(normalizeSubs(d.subscriptions));render();syncNow();var skipped=d.items.length-clean.length;alert("تم الاسترجاع: "+clean.length+" مصروف"+(skipped?"، واتخطّينا "+skipped+" سطر ناقص أو غلط.":"."))}catch(e){alert("الملف ده مش نسخة احتياطية صحيحة.")}};r.readAsText(f)});
 
 function rowToServer(x){return{uuid:x.uuid,day:x.date,item:x.what,amount:Math.round(+x.amount*100),category:x.cat,updatedAt:x.updatedAt}}
 function serverToRow(r){return{uuid:r.uuid,date:r.day,what:r.item,amount:(+r.amount||0)/100,cat:r.category||"أخرى",updatedAt:toMs(r.updatedAt),deleted:Number(r.deleted)===1||r.deleted===true,synced:true}}
@@ -602,7 +781,8 @@ function pullChanges(since){
    var localSal=parseAmount(localStorage.getItem(SALARY_KEY)||"0")||0;
    if(sUpd>0&&(sUpd>meta.updatedAt||(!localSal&&!meta.updatedAt))){
     var sAmt=(+(snap.salary!=null?snap.salary:snap.amount)||0)/100;
-    if(isFinite(sAmt)&&sAmt>=0)setSalaryLocal(sAmt,sUpd,true);
+    var sMonth=snap.salaryMonth||snap.month;
+    if(isFinite(sAmt)&&sAmt>=0)setSalaryLocal(sAmt,sUpd,true,validSalaryMonth(sMonth)?sMonth:undefined);
    }
   }
   var maxUpd=0;rows.forEach(function(r){var u=toMs(r&&r.updatedAt);if(u>maxUpd)maxUpd=u});
@@ -615,7 +795,7 @@ function pushSalary(){
  /* راتب قديم من قبل المزامنة (من غير meta): اعتبره تعديل دلوقتي عشان يترفع للحساب */
  if(localSal>0&&!meta.updatedAt){meta={updatedAt:Date.now(),synced:false};localStorage.setItem(SALARY_META_KEY,JSON.stringify(meta))}
  if(meta.synced||!meta.updatedAt)return Promise.resolve(false);
- return api("/api/salary",{method:"PUT",allow404:true,body:{amount:Math.round(localSal*100),salary:Math.round(localSal*100),salaryUpdatedAt:meta.updatedAt,updatedAt:meta.updatedAt}}).then(function(res){
+ return api("/api/salary",{method:"PUT",allow404:true,body:{amount:Math.round(localSal*100),salary:Math.round(localSal*100),salaryUpdatedAt:meta.updatedAt,updatedAt:meta.updatedAt,salaryMonth:salaryMonth(),month:salaryMonth()}}).then(function(res){
   if(res&&res._status===404)return "pending-server"; /* الـAPI لسه ما نزلش: الراتب يفضل محلي وغير متزامن من غير ما نبوّظ مزامنة المصاريف */
   if(res&&res.applied===false)return "conflict";
   var now=salaryMeta();
@@ -668,6 +848,46 @@ function syncNow(){
    var meta=salaryMeta(), pendingLeft=load().some(function(x){return !x.synced})||(meta.updatedAt&&!meta.synced&&!salaryPendingServer);
    if(syncOk&&(syncQueued||pendingLeft)){syncQueued=false;syncNow()}else syncQueued=false;});
 }
+
+/* إدخال بجملة: معاينة الأول، والحفظ بس بعد التأكيد */
+function hideSentencePreview(){pendingSentence=null;$("sentencePreview").style.display="none"}
+$("parseSentenceBtn").onclick=function(){
+ var parsed=parseSentence($("sentence").value);
+ if(!parsed){
+  hideSentencePreview();
+  $("sentenceMsg").textContent="مش قادر أفهم الجملة دي 🤔 اكتب المبلغ وإنت صرفت في إيه، زي «صرفت ٥٠ مواصلات» أو «50 أكل امبارح». مفيش حاجة اتسجلت.";
+  return;
+ }
+ pendingSentence=parsed;$("sentenceMsg").textContent="";
+ $("previewAmount").value=parsed.amount;$("previewWhat").value=parsed.what;
+ $("previewCat").value=parsed.cat;$("previewDate").value=parsed.date;
+ $("sentencePreview").style.display="";
+};
+$("sentence").addEventListener("keydown",function(e){if(e.key==="Enter")$("parseSentenceBtn").click()});
+$("cancelSentence").onclick=function(){hideSentencePreview();$("sentenceMsg").textContent="تمام، مفيش حاجة اتسجلت."};
+$("confirmSentence").onclick=function(){
+ if(!pendingSentence)return;
+ var what=$("previewWhat").value.trim(),amount=parseAmount($("previewAmount").value),date=$("previewDate").value||todayStr();
+ if(!what||!(amount>0)){alert("راجع المعاينة: لازم تكتب صرفت في إيه وكام، والمبلغ أكبر من صفر.");return}
+ var items=load();
+ items.push({uuid:uid(),date:date,what:what,amount:amount,cat:$("previewCat").value,updatedAt:Date.now(),deleted:false,synced:false});
+ store(items);hideSentencePreview();$("sentence").value="";$("sentenceMsg").textContent="";
+ render();syncNow();toast("اتسجل المصروف ✓");
+};
+/* الاشتراكات: إضافة وتعديل */
+function resetSubForm(){
+ editingSubUuid=null;$("subName").value="";$("subAmount").value="";$("subDay").value="";
+ $("saveSub").textContent="حفظ الاشتراك ✓";$("cancelSubEdit").style.display="none";
+}
+$("saveSub").onclick=function(){
+ var name=$("subName").value.trim(),amount=parseAmount($("subAmount").value),day=Math.round(parseAmount($("subDay").value));
+ if(!name||!(amount>0)||!(day>=1&&day<=31)){alert("اكتب اسم الاشتراك وكام ويوم كام في الشهر (من ١ لـ٣١).");return}
+ var subs=loadSubs(),wasEdit=!!editingSubUuid;
+ if(editingSubUuid){subs=subs.map(function(x){return x.uuid===editingSubUuid?Object.assign({},x,{name:name,amount:amount,day:day,cat:$("subCat").value,updatedAt:Date.now(),deleted:false}):x})}
+ else subs.push({uuid:uid(),name:name,amount:amount,day:day,cat:$("subCat").value,paidMonths:{},updatedAt:Date.now(),deleted:false});
+ storeSubs(subs);resetSubForm();render();toast(wasEdit?"اتحفظ تعديل الاشتراك ✓":"اتضاف الاشتراك ✓");
+};
+$("cancelSubEdit").onclick=function(){resetSubForm()};
 $("login").onclick=function(){
  var u=$("username").value.trim(),pw=$("password").value;
  if(!u||!pw){alert("اكتب اسم المستخدم وكلمة السر.");return}
