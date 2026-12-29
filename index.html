@@ -257,7 +257,7 @@ html[data-theme="dark"] .daily-value{color:#7fd6a8}
 
 "use strict";
 var KEY="masarifi_offline_v1", BUDGET_KEY="masarifi_offline_budget_v1", SALARY_KEY="masarifi_offline_salary_v1", SALARY_META_KEY="masarifi_offline_salary_meta_v1", SALARY_MONTH_KEY="masarifi_offline_salary_month_v1", TOKEN_KEY="masarifi_token_v1", SINCE_KEY="masarifi_sync_since_v1", FULL_KEY="masarifi_sync_full_v1", SUBS_KEY="masarifi_subscriptions_v1", editingUuid=null, editingSubUuid=null, pendingSentence=null, notifiedSubs={}, syncing=false, syncQueued=false, catManual=false, syncRetryTimer=null, syncRetryDelay=5000, syncRetryAttempts=0;
-var APP_VERSION="3.2.2";
+var APP_VERSION="3.2.3";
 var API_BASE="https://masarifi-5r.app.pally.site";
 function toMs(v){var n=typeof v==="number"?v:Date.parse(v);return isFinite(n)&&n>0?Math.round(n):Date.now()}
 function salaryMeta(){try{var m=JSON.parse(localStorage.getItem(SALARY_META_KEY)||"{}");return{updatedAt:+m.updatedAt||0,synced:!!m.synced}}catch(e){return{updatedAt:0,synced:false}}}
@@ -550,9 +550,10 @@ function render(){
  if(salary>0){
   var spentForSalary=salMonth?salarySpent:month, left=salary-spentForSalary;
   var salLabel=salMonth?"راتب شهر "+salaryMonthLabel(salMonth):"راتبك (لسه ما حددتش ده راتب شهر كام)";
+  var spentLabel=(salMonth&&salMonth!==currentMonthKey())?"صرفت في شهر "+salaryMonthLabel(salMonth):"صرفت في الشهر ده";
   $("salaryText").textContent=left>=0
-   ?"💰 "+salLabel+" "+money(salary)+" — صرفت في الشهر ده "+money(spentForSalary)+" — فاضل من الراتب "+money(left)
-   :"💰 "+salLabel+" "+money(salary)+" — صرفت في الشهر ده "+money(spentForSalary)+" — عدّيت الراتب بـ "+money(-left)+" ⚠️";
+   ?"💰 "+salLabel+" "+money(salary)+" — "+spentLabel+" "+money(spentForSalary)+" — فاضل من الراتب "+money(left)
+   :"💰 "+salLabel+" "+money(salary)+" — "+spentLabel+" "+money(spentForSalary)+" — عدّيت الراتب بـ "+money(-left)+" ⚠️";
   $("salaryRemaining").textContent=(left>=0?"الفاضل من ":"عدّيت ")+salLabel+(left>=0?": "+money(left):" بـ "+money(-left)+" ⚠️")+(salMonth?"":" — حدّد شهره من الخانة اللي فوق واحفظ.");
  }else{
   $("salaryText").textContent="اكتب راتبك وده راتب شهر كام من «المزيد» ومصاريف نفس الشهر هتتخصم منه.";
