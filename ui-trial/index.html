@@ -394,7 +394,7 @@ nav.tabs button.on .ico{animation:icoPop .32s cubic-bezier(.34,1.4,.5,1)}
 
 "use strict";
 var KEY="masarifi_offline_v1", BUDGET_KEY="masarifi_offline_budget_v1", SALARY_KEY="masarifi_offline_salary_v1", SALARY_META_KEY="masarifi_offline_salary_meta_v1", SALARY_MONTH_KEY="masarifi_offline_salary_month_v1", TOKEN_KEY="masarifi_token_v1", SINCE_KEY="masarifi_sync_since_v1", FULL_KEY="masarifi_sync_full_v1", SUBS_KEY="masarifi_subscriptions_v1", editingUuid=null, editingSubUuid=null, pendingSentence=null, notifiedSubs={}, syncing=false, syncQueued=false, catManual=false, syncRetryTimer=null, syncRetryDelay=5000, syncRetryAttempts=0;
-var APP_VERSION="4.0.0-trial";
+var APP_VERSION="4.0.1-trial";
 var API_BASE="https://masarifi-5r.app.pally.site";
 function toMs(v){var n=typeof v==="number"?v:Date.parse(v);return isFinite(n)&&n>0?Math.round(n):Date.now()}
 function salaryMeta(){try{var m=JSON.parse(localStorage.getItem(SALARY_META_KEY)||"{}");return{updatedAt:+m.updatedAt||0,synced:!!m.synced}}catch(e){return{updatedAt:0,synced:false}}}
@@ -497,6 +497,12 @@ function holdStart(btn,uuid,commit,isDeleted){
  }
  holdRaf=requestAnimationFrame(step);
 }
+/* v4.0.1: حذف بضغطة عادية + تراجع ٨ ثواني (بدل الضغط المطوّل) */
+function attachTap(btn,commit){
+ btn.setAttribute("aria-label","حذف");
+ btn.style.touchAction="manipulation";
+ btn.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();commit()});
+}
 function attachHold(btn,uuid,commit,isDeleted){
  btn.setAttribute("aria-label","اضغط واستمر للحذف");
  btn.style.touchAction="manipulation";
@@ -553,13 +559,13 @@ function itemEl(x){
   showTab("home");window.scrollTo({top:0,behavior:"smooth"});
  };
  var del=document.createElement("button");del.type="button";del.className="danger";del.textContent="حذف";
- attachHold(del,x.uuid,function(){
+ attachTap(del,function(){
   store(load().map(function(y){return y.uuid===x.uuid?Object.assign({},y,{deleted:true,updatedAt:Date.now(),synced:false}):y}));
-  render();syncNow();toast("اتحذف المصروف",function(){
+  render();syncNow();toast("اتحذف المصروف — تقدر ترجّعه",function(){
    store(load().map(function(y){return y.uuid===x.uuid?Object.assign({},y,{deleted:false,updatedAt:Date.now(),synced:false}):y}));
    render();syncNow();toast("رجع المصروف ✓");
   });
- },function(){return load().some(function(y){return y.uuid===x.uuid&&y.deleted})});
+ });
  ops.appendChild(repeat);ops.appendChild(edit);ops.appendChild(del);
  right.appendChild(amt);right.appendChild(ops);
  div.appendChild(left);div.appendChild(right);
