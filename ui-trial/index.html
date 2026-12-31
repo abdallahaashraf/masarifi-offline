@@ -143,9 +143,20 @@ nav.tabs{background:color-mix(in srgb,var(--card) 82%,transparent);backdrop-filt
 @media (prefers-reduced-motion: reduce){
  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
+
+/* ===== ui-trial preview.3: squash على الشرائح والزرار + ستر سكيلتون عند أول تحميل ===== */
+@keyframes squash{0%{transform:scale(1,1)}35%{transform:scale(1.18,.82)}65%{transform:scale(.92,1.1)}100%{transform:scale(1,1)}}
+.squash{animation:squash .38s cubic-bezier(.34,1.4,.5,1)}
+.skeleton{position:fixed;inset:0;background:var(--bg);z-index:60;padding:14px;transition:opacity .35s ease;animation:skHide .35s ease .5s forwards}
+.skeleton.gone{opacity:0;pointer-events:none}
+.skeleton .sk{border-radius:20px;background:linear-gradient(100deg,var(--soft) 40%,var(--card) 50%,var(--soft) 60%);background-size:200% 100%;animation:shimmer 1.1s linear infinite;margin:0 auto 14px;max-width:652px}
+@keyframes shimmer{from{background-position:180% 0}to{background-position:-20% 0}}
+@keyframes skHide{to{opacity:0;visibility:hidden;pointer-events:none}}
+@media (prefers-reduced-motion: reduce){.skeleton{display:none!important}}
 </style>
 </head>
 <body>
+<div class="skeleton" id="skeleton" aria-hidden="true"><div class="sk" style="height:210px"></div><div class="sk" style="height:110px"></div><div class="sk" style="height:150px"></div></div>
 <main>
 <header class="hero">
  <div class="top">
@@ -299,7 +310,7 @@ nav.tabs{background:color-mix(in srgb,var(--card) 82%,transparent);backdrop-filt
 
 "use strict";
 var KEY="masarifi_offline_v1", BUDGET_KEY="masarifi_offline_budget_v1", SALARY_KEY="masarifi_offline_salary_v1", SALARY_META_KEY="masarifi_offline_salary_meta_v1", SALARY_MONTH_KEY="masarifi_offline_salary_month_v1", TOKEN_KEY="masarifi_token_v1", SINCE_KEY="masarifi_sync_since_v1", FULL_KEY="masarifi_sync_full_v1", SUBS_KEY="masarifi_subscriptions_v1", editingUuid=null, editingSubUuid=null, pendingSentence=null, notifiedSubs={}, syncing=false, syncQueued=false, catManual=false, syncRetryTimer=null, syncRetryDelay=5000, syncRetryAttempts=0;
-var APP_VERSION="3.2.3-preview.2";
+var APP_VERSION="3.2.3-preview.3";
 var API_BASE="https://masarifi-5r.app.pally.site";
 function toMs(v){var n=typeof v==="number"?v:Date.parse(v);return isFinite(n)&&n>0?Math.round(n):Date.now()}
 function salaryMeta(){try{var m=JSON.parse(localStorage.getItem(SALARY_META_KEY)||"{}");return{updatedAt:+m.updatedAt||0,synced:!!m.synced}}catch(e){return{updatedAt:0,synced:false}}}
@@ -1044,6 +1055,22 @@ $("appVersion").textContent="نسخة التطبيق v"+APP_VERSION;$("date").va
 /* مزامنة تلقائية أول ما الصفحة تفتح لو فيه جلسة ونت */
 moveTabGlide();window.addEventListener("resize",moveTabGlide);window.addEventListener("load",moveTabGlide);
 if(localStorage.getItem(TOKEN_KEY)&&navigator.onLine&&location.protocol!=="file:")syncNow();
+
+/* ===== ui-trial preview.3: squash + ستر السكيلتون ===== */
+function squash(el){
+ if(!el||REDUCED_MOTION)return;
+ el.classList.remove("squash");void el.offsetWidth;el.classList.add("squash");
+ setTimeout(function(){el.classList.remove("squash")},420);
+}
+document.addEventListener("click",function(e){
+ var t=(e.target&&e.target.closest)?e.target.closest(".chip,#theme"):null;
+ if(t)squash(t);
+});
+(function(){
+ var sk=$("skeleton");if(!sk)return;
+ if(REDUCED_MOTION){sk.remove();return}
+ setTimeout(function(){sk.classList.add("gone");setTimeout(function(){if(sk.parentNode)sk.parentNode.removeChild(sk)},400)},450);
+})();
 </script>
 </body>
 </html>
