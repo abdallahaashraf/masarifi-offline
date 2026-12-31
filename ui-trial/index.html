@@ -93,6 +93,7 @@ nav.tabs .inner{display:flex;width:100%;max-width:680px}
 nav.tabs button{flex:1;background:transparent;color:var(--muted);border-radius:0;padding:10px 2px 12px;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px}
 nav.tabs button .ico{font-size:21px}
 nav.tabs button.on{color:var(--brand);font-weight:900}
+html[data-theme="dark"] nav.tabs button.on{color:#7fd6a8}
 section.tab{display:none}section.tab.on{display:block;animation:fade .18s}
 @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1}}
 #toast{position:fixed;bottom:92px;inset-inline:14px;max-width:652px;margin:auto;background:#14231b;color:#fff;border-radius:16px;padding:13px 16px;display:none;align-items:center;justify-content:space-between;gap:10px;z-index:30;box-shadow:var(--shadow);font-weight:700}
@@ -100,7 +101,7 @@ section.tab{display:none}section.tab.on{display:block;animation:fade .18s}
 .fab{position:fixed;bottom:92px;inset-inline-end:18px;width:62px;height:62px;border-radius:50%;font-size:32px;line-height:1;background:var(--brand);color:#fff;box-shadow:0 10px 28px rgba(13,92,58,.4);z-index:25}
 .daily-safe{background:linear-gradient(135deg,var(--soft),var(--card))}
 .daily-value{font-size:34px;font-weight:900;color:var(--brand2);line-height:1.2}
-.daily-value.is-empty{font-size:20px;color:var(--muted);font-weight:800}
+.daily-value.is-empty,html[data-theme="dark"] .daily-value.is-empty{font-size:20px;color:var(--muted);font-weight:800}
 html[data-theme="dark"] .daily-value{color:#7fd6a8}
 .preview{background:var(--soft);border:1.5px dashed var(--brand);border-radius:16px;padding:14px;margin-top:12px}
 .empty svg{width:84px;height:84px;display:block;margin:0 auto 8px}
@@ -182,7 +183,7 @@ section.tab{padding-bottom:24px}
 .spend-top{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:800;color:var(--muted)}
 .spend-ico{font-size:16px}
 .spend b{display:block;font-size:22px;font-weight:900;margin-top:8px;line-height:1.1}
-.spend b.is-empty{font-size:17px;font-weight:800;color:var(--muted);padding-top:5px}
+.spend b.is-empty,.spend-today b.is-empty,.spend-week b.is-empty,.spend-month b.is-empty,html[data-theme="dark"] .spend b.is-empty{font-size:17px;font-weight:800;color:var(--muted);padding-top:5px}
 .balance-value b.is-empty{font-size:26px;font-weight:900;opacity:.95}
 .spend-unit{font-size:11px;color:var(--muted);font-weight:800}
 .spend-meter{height:6px;border-radius:999px;background:var(--soft);margin-top:10px;overflow:hidden}
@@ -319,7 +320,7 @@ nav.tabs button.on .ico{animation:icoPop .32s cubic-bezier(.34,1.4,.5,1)}
 </section>
 
 <section id="tab-reports" class="tab">
- <div class="card"><h2>📊 آخر ٧ أيام</h2><div class="week-chart" id="last7"></div></div>
+ <div class="card"><h2>📊 آخر ٧ أيام</h2><div class="week-chart" id="last7"></div><p class="chart-hint" id="last7Hint"></p></div>
  <div class="card"><h2>تفصيل الشهر بالتصنيف</h2><div id="monthCats"></div></div>
  <div class="card"><h2>أرقام تهمك</h2><div class="kpis">
   <div class="kpi"><span>أكبر مصروف الشهر</span><b id="biggest">—</b></div>
@@ -870,10 +871,11 @@ function render(){
  }
  $("monthCount").textContent=monthCount.toLocaleString("ar-EG");
  $("biggest").textContent=biggest?money(biggest.amount):"—";
- $("lastWeekTotal").textContent=money(lastWeek);
+ $("lastWeekTotal").textContent=lastWeek>0?money(lastWeek):"مفيش";
  var top="—",topVal=0;Object.keys(byCat).forEach(function(k){if(byCat[k]>topVal){top=k;topVal=byCat[k]}});
  $("topCat").textContent=top==="—"?"—":catMeta(top).ico+" "+top;
- $("weekly").textContent="ملخص الأسبوع: الإجمالي "+money(week)+"، أكبر بند: "+top+" ("+money(topVal)+")، والأسبوع اللي فات: "+money(lastWeek)+".";
+ var mz=function(v){return v>0?money(v):"مفيش"};
+ $("weekly").textContent="ملخص الأسبوع: الإجمالي "+mz(week)+"، أكبر بند: "+(top==="—"?"—":top+" ("+mz(topVal)+")")+"، والأسبوع اللي فات: "+mz(lastWeek)+".";
  var budget=parseAmount(localStorage.getItem(BUDGET_KEY)||"0")||0;
  if(budget&&!$("budget").value)$("budget").value=budget;
  var bar=$("budgetBar"),fill=$("budgetFill");
@@ -938,6 +940,8 @@ function render(){
   var lab=document.createElement("span");lab.textContent=s.date.toLocaleDateString("ar-EG",{weekday:"short"});
   col.appendChild(b);col.appendChild(barEl);col.appendChild(lab);chart.appendChild(col);
  });
+ var l7h=$("last7Hint");
+ if(l7h)l7h.textContent=last7.some(function(s){return s.total>0})?"":"مفيش مصاريف في آخر ٧ أيام.";
  /* تفصيل الشهر */
  var mc=$("monthCats");mc.innerHTML="";
  var cats=Object.keys(monthByCat).sort(function(a,b){return monthByCat[b]-monthByCat[a]});
