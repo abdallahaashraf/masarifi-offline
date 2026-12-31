@@ -205,6 +205,7 @@ section.tab.on.slide-right{animation:tabInRight .24s cubic-bezier(.22,1,.36,1)}
 @keyframes tabInRight{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:none}}
 nav.tabs button.on .ico{animation:icoPop .32s cubic-bezier(.34,1.4,.5,1)}
 @keyframes icoPop{0%{transform:scale(1)}50%{transform:scale(1.24)}100%{transform:scale(1)}}
+.fab.hide{display:none}
 #amount.flash{animation:flashField .55s ease}
 @keyframes flashField{0%,100%{box-shadow:none}45%{box-shadow:0 0 0 4px color-mix(in srgb,var(--brand) 30%,transparent)}}
 @media (prefers-reduced-motion: reduce){.pulse,.item.item-new,#amount.flash,nav.tabs button.on .ico{animation:none!important}}
@@ -935,6 +936,8 @@ function showTab(name){
  });
  document.querySelectorAll("nav.tabs button").forEach(function(b){b.className=b.getAttribute("data-tab")===name?"on":""});
  currentTab=name;
+ /* الزرار العائم بيغطي الرسم في الرئيسية، والفورم موجود في الصفحة نفسها */
+ var fabEl=$("fab"); if(fabEl)fabEl.classList.toggle("hide",name==="home");
  moveTabGlide();
  window.scrollTo({top:0});
 }
@@ -1227,6 +1230,7 @@ $("installBtn").onclick=function(){
 showInstall();
 if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
 $("appVersion").textContent="نسخة التطبيق v"+APP_VERSION;$("date").value=todayStr();render();
+$("fab").classList.add("hide");
 /* مزامنة تلقائية أول ما الصفحة تفتح لو فيه جلسة ونت */
 moveTabGlide();window.addEventListener("resize",moveTabGlide);window.addEventListener("load",moveTabGlide);
 if(localStorage.getItem(TOKEN_KEY)&&navigator.onLine&&location.protocol!=="file:")syncNow();
