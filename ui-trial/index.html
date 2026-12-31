@@ -100,6 +100,7 @@ section.tab{display:none}section.tab.on{display:block;animation:fade .18s}
 .fab{position:fixed;bottom:92px;inset-inline-end:18px;width:62px;height:62px;border-radius:50%;font-size:32px;line-height:1;background:var(--brand);color:#fff;box-shadow:0 10px 28px rgba(13,92,58,.4);z-index:25}
 .daily-safe{background:linear-gradient(135deg,var(--soft),var(--card))}
 .daily-value{font-size:34px;font-weight:900;color:var(--brand2);line-height:1.2}
+.daily-value.is-empty{font-size:20px;color:var(--muted);font-weight:800}
 html[data-theme="dark"] .daily-value{color:#7fd6a8}
 .preview{background:var(--soft);border:1.5px dashed var(--brand);border-radius:16px;padding:14px;margin-top:12px}
 .empty svg{width:84px;height:84px;display:block;margin:0 auto 8px}
@@ -181,6 +182,8 @@ section.tab{padding-bottom:24px}
 .spend-top{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:800;color:var(--muted)}
 .spend-ico{font-size:16px}
 .spend b{display:block;font-size:22px;font-weight:900;margin-top:8px;line-height:1.1}
+.spend b.is-empty{font-size:17px;font-weight:800;color:var(--muted);padding-top:5px}
+.balance-value b.is-empty{font-size:26px;font-weight:900;opacity:.95}
 .spend-unit{font-size:11px;color:var(--muted);font-weight:800}
 .spend-meter{height:6px;border-radius:999px;background:var(--soft);margin-top:10px;overflow:hidden}
 .spend-meter i{display:block;height:100%;width:0;border-radius:999px;transition:width .55s cubic-bezier(.22,1,.36,1)}
@@ -199,15 +202,17 @@ html[data-theme="dark"] .spend-month b{color:#93c5fd}
 .chart-card h2{margin:0}
 .chart-total{font-size:13px;color:var(--muted);font-weight:800;white-space:nowrap}
 .chart-wrap{display:flex;justify-content:center;padding:8px 0 2px}
+.chart-hint{margin:6px 0 0;font-size:12px;font-weight:700;color:var(--muted);text-align:center;line-height:1.6}
 .chart-wrap svg{width:min(200px,58vw);height:auto;overflow:visible}
 .chart-wrap svg circle.seg{transition:stroke-dasharray .65s cubic-bezier(.22,1,.36,1),stroke-dashoffset .65s cubic-bezier(.22,1,.36,1)}
 .chart-center{font-weight:900;fill:var(--text)}
 .chart-center-sub{fill:var(--muted);font-weight:700}
-.legend{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:10px}
-.legend .lg{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;min-width:0}
+.legend{display:grid;grid-template-columns:1fr;gap:7px;margin-top:12px}
+.legend .lg{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;min-width:0}
 .legend .lg i{width:11px;height:11px;border-radius:4px;flex:none}
-.legend .lg span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.legend .lg b{margin-inline-start:auto;font-weight:900;white-space:nowrap}
+.legend .lg span{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.legend .lg b{flex:none;font-weight:900;white-space:nowrap;min-width:56px;text-align:end}
+.legend .lg .pct-chip{flex:none;font-size:12px;padding:0 7px}
 .item.item-new{animation:itemIn .5s cubic-bezier(.22,1,.36,1)!important}
 @keyframes itemIn{0%{opacity:0;transform:translateY(-12px) scale(.97)}60%{opacity:1}100%{opacity:1;transform:none}}
 .pulse{animation:pulseCard .62s ease}
@@ -255,10 +260,11 @@ nav.tabs button.on .ico{animation:icoPop .32s cubic-bezier(.34,1.4,.5,1)}
   <div class="spend spend-week"><div class="spend-top"><span>الأسبوع</span><span class="spend-ico">🗓️</span></div><b id="weekTotal">٠</b><span class="spend-unit">جنيه</span><div class="spend-meter"><i id="weekMeter"></i></div></div>
   <div class="spend spend-month"><div class="spend-top"><span>الشهر</span><span class="spend-ico">📊</span></div><b id="monthTotal">٠</b><span class="spend-unit">جنيه</span><div class="spend-meter"><i id="monthMeter"></i></div></div>
  </div>
- <p class="spend-note muted">متوسط اليوم: <b id="dailyAvg">٠</b> جنيه</p>
+ <p class="spend-note muted" id="spendNote">متوسط اليوم: <b id="dailyAvg">٠</b> جنيه</p>
  <div class="card chart-card">
   <div class="chart-head"><h2>مصاريف الشهر بالتصنيف</h2><span class="chart-total" id="chartTotalLabel"></span></div>
   <div class="chart-wrap" id="catChartWrap"></div>
+  <p class="chart-hint" id="chartHint"></p>
   <div class="legend" id="catChartLegend"></div>
  </div>
  <div class="card daily-safe">
@@ -433,15 +439,16 @@ function validRow(x){return x&&typeof x==="object"&&typeof x.date==="string"&&/^
 function normalize(rows){var seen={};return rows.filter(validRow).map(function(x){var u=(typeof x.uuid==="string"&&x.uuid)?x.uuid:uid();if(seen[u])u=uid();seen[u]=true;return{uuid:u,date:x.date,what:x.what.trim(),amount:parseAmount(x.amount),cat:(typeof x.cat==="string"&&x.cat)?x.cat:"أخرى",updatedAt:toMs(x.updatedAt),deleted:x.deleted===true,synced:x.synced===true}})}
 function load(){try{var a=JSON.parse(localStorage.getItem(KEY)||"[]");return Array.isArray(a)?normalize(a):[]}catch(e){return[]}}
 function store(items){localStorage.setItem(KEY,JSON.stringify(items))}
-function money(n){return Number(n||0).toLocaleString("ar-EG",{maximumFractionDigits:2})+" جنيه"}
+function money(n){return fmtNum(n,2)+" جنيه"}
 function todayStr(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function parseDate(s){var p=s.split("-");return new Date(+p[0],+p[1]-1,+p[2])}
 function guessCat(text){var rules=[["مواصلات",["مواصلات","تاكسي","تاكسى","أوبر","اوبر","مترو","بنزين","ميكروباص","أتوبيس","اتوبيس","توكتوك","سولار"]],["قهوة",["قهوة","قهوه","كوفي","شاي","نسكافيه","كابتشينو"]],["أكل",["أكل","اكل","أكلت","فطار","فطور","غدا","غداء","عشا","عشاء","مطعم","سندوتش","فراخ","لحمة","لحمه","خضار","فاكهة","عيش","جبنة","بيض","لبن","رز","مكرونة"]],["شغل",["شغل","طباعة","أدوات","ادوات","موقع","مستخلص","حصر"]],["بيت",["بيت","إيجار","ايجار","كهربا","كهرباء","ميه","مياه","غاز","فاتورة","نت","انترنت","إنترنت","موبايل","شحن","سوبر ماركت","سوبرماركت","بقالة"]],["صحة",["دوا","دواء","علاج","صيدلية","صيدليه","دكتور","مستشفى","تحاليل","كشف"]]];for(var i=0;i<rules.length;i++){for(var j=0;j<rules[i][1].length;j++){if(text.indexOf(rules[i][1][j])>-1)return rules[i][0]}}return "أخرى"}
 function download(name,text,type){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)}
-var CATS={"مواصلات":{ico:"🚕",color:"#f59e0b",bg:"#fef3c7"},"أكل":{ico:"🍽️",color:"#ef4444",bg:"#fee2e2"},"قهوة":{ico:"☕",color:"#92400e",bg:"#fde68a"},"شغل":{ico:"💼",color:"#2563eb",bg:"#dbeafe"},"بيت":{ico:"🏠",color:"#7c3aed",bg:"#ede9fe"},"صحة":{ico:"💊",color:"#db2777",bg:"#fce7f3"},"أخرى":{ico:"📦",color:"#64748b",bg:"#e2e8f0"}};
+var CATS={"مواصلات":{ico:"🚕",color:"#f59e0b",bg:"#fef3c7"},"أكل":{ico:"🍽️",color:"#ef4444",bg:"#fee2e2"},"قهوة":{ico:"☕",color:"#c2410c",bg:"#ffedd5"},"شغل":{ico:"💼",color:"#3b82f6",bg:"#dbeafe"},"بيت":{ico:"🏠",color:"#8b5cf6",bg:"#ede9fe"},"صحة":{ico:"💊",color:"#ec4899",bg:"#fce7f3"},"أخرى":{ico:"📦",color:"#06b6d4",bg:"#cffafe"}};
 var filterCat="الكل", toastTimer=null, toastUndoFn=null;
 function catMeta(c){return CATS[c]||CATS["أخرى"]}
-function shortMoney(n){return Number(n||0).toLocaleString("ar-EG",{maximumFractionDigits:2})}
+function fmtNum(n,maxFrac){return Number(n||0).toLocaleString("ar-EG",{maximumFractionDigits:maxFrac==null?2:maxFrac}).replace(/\u066b/g,".")}
+function shortMoney(n){return fmtNum(n,2)}
 function dayLabel(s){
  if(s===todayStr())return "النهارده";
  var y=new Date();y.setDate(y.getDate()-1);
@@ -618,7 +625,8 @@ function renderDailySafe(salary,month,today,salMonth){
  var v=$("dailySafeValue"),t=$("dailySafeText");if(!v||!t)return;
  if(salary>0&&validSalaryMonth(salMonth)&&salMonth!==monthKeyOf(today)){v.textContent="—";t.textContent="الراتب اللي كاتبه ده بتاع شهر "+salaryMonthLabel(salMonth)+"، فمش هنحسب منه مصروف النهاردة. لما ييجي راتب الشهر الحالي حدّثه من «المزيد» وهنحسب لك على طول.";return}
  var r=dailySafeCalc(salary,month,loadSubs(),today);
- if(r.state==="no-salary"){v.textContent="—";t.textContent="اكتب راتبك من «المزيد» عشان نحسب لك تقدر تصرف كام كل يوم لآخر الشهر.";return}
+ if(r.state==="no-salary"){v.textContent="مش محدد";v.classList.add("is-empty");t.textContent="اكتب راتبك من «المزيد» عشان نحسب لك تقدر تصرف كام كل يوم لآخر الشهر.";return}
+ v.classList.remove("is-empty");
  if(r.state==="negative"){
   v.textContent=money(0);
   t.textContent="⚠️ اللي فاضل من راتبك "+money(r.remainder)+" مش مكفي الاشتراكات اللي لسه مستحقة الشهر ده ("+money(r.upcoming)+") — ناقص "+money(-r.net)+". حاول ما تصرفش زيادة لحد ما يعدّي الشهر.";
@@ -695,6 +703,22 @@ function renderSubs(today){
 
 /* ===== ui-trial preview: أرقام متحركة في الـDOM بس — من غير أي كتابة في التخزين أو updatedAt ===== */
 var REDUCED_MOTION=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+/* صفر المبلغ بيظهر «مفيش» بدل رقم الصفر (ال٠ في خط الموبايل بيطلع ♦) */
+function animateMoney(el,value,format){
+ if(!el)return;
+ var unit=el.parentNode?el.parentNode.querySelector(".spend-unit"):null;
+ if(!(value>0)){
+  if(el._animFrame){cancelAnimationFrame(el._animFrame);el._animFrame=null}
+  el.dataset.animValue="0";
+  el.textContent="مفيش";
+  el.classList.add("is-empty");
+  if(unit)unit.style.display="none";
+  return;
+ }
+ el.classList.remove("is-empty");
+ if(unit)unit.style.display="";
+ animateNumber(el,value,format);
+}
 function animateNumber(el,value,format){
  if(!el)return;
  var target=+value||0, prev=el.dataset.animValue;
@@ -739,15 +763,44 @@ function renderCatChart(byCat,total){
  ring.setAttribute("cx",cx);ring.setAttribute("cy",cy);ring.setAttribute("r",R);
  ring.setAttribute("fill","none");ring.setAttribute("stroke","var(--soft)");ring.setAttribute("stroke-width",SW);
  svg.appendChild(ring);
- cats.forEach(function(c){
-  var meta=catMeta(c), share=total>0?byCat[c]/total:0, len=share*C;
+ /* أدنى شريحة ٢٪ من الدايرة والفرق بيتخصم من أكبر فئة، عشان الفئات الصغيرة تبان */
+ var MIN=0.035, shares=cats.map(function(c){return total>0?byCat[c]/total:0});
+ var deficit=0;
+ shares=shares.map(function(v){if(v<MIN){deficit+=MIN-v;return MIN}return v});
+ var maxIdx=0;shares.forEach(function(v,i){if(v>shares[maxIdx])maxIdx=i});
+ shares[maxIdx]=Math.max(MIN,shares[maxIdx]-deficit);
+ var sum=shares.reduce(function(a,b){return a+b},0)||1;
+ shares=shares.map(function(v){return v/sum});
+ /* فئة واحدة مسيطرة (أكتر من ٨٠٪): حلقة داخلية بتوزيع الفئات الصغيرة، عشان الرسم ما يبقاش لون واحد */
+ var topVal=Math.max.apply(null,cats.map(function(c){return byCat[c]}));
+ var dominant=cats[0], showInner=(total>0&&topVal/total>=0.8&&cats.length>1);
+ var rest=cats.slice(1), restTotal=rest.reduce(function(a,c){return a+byCat[c]},0);
+ if(showInner){
+  var R2=42,SW2=11,C2=2*Math.PI*R2,acc2=0;
+  rest.forEach(function(c){
+   var meta=catMeta(c), share=restTotal>0?byCat[c]/restTotal:0, len=share*C2;
+   var seg2=document.createElementNS(SVGNS,"circle");
+   seg2.setAttribute("class","seg seg-inner");
+   seg2.setAttribute("cx",cx);seg2.setAttribute("cy",cy);seg2.setAttribute("r",R2);
+   seg2.setAttribute("fill","none");seg2.setAttribute("stroke",meta.color);seg2.setAttribute("stroke-width",SW2);
+   var vis2=Math.max(1.2,len-2.4);
+   seg2.setAttribute("stroke-dasharray",vis2.toFixed(2)+" "+(C2-vis2).toFixed(2));
+   seg2.setAttribute("stroke-dashoffset",(-acc2*C2).toFixed(2));
+   seg2.setAttribute("transform","rotate(-90 "+cx+" "+cy+")");
+   svg.appendChild(seg2);
+   acc2+=share;
+  });
+ }
+ cats.forEach(function(c,ci){
+  var meta=catMeta(c), share=shares[ci], len=share*C;
   var seg=document.createElementNS(SVGNS,"circle");
   seg.setAttribute("class","seg");
   seg.setAttribute("cx",cx);seg.setAttribute("cy",cy);seg.setAttribute("r",R);
   seg.setAttribute("fill","none");
   seg.setAttribute("stroke",meta.color);
   seg.setAttribute("stroke-width",SW);
-  seg.setAttribute("stroke-dasharray",Math.max(0,len-1.5).toFixed(2)+" "+(C-Math.max(0,len-1.5)).toFixed(2));
+  var vis=Math.max(1.2,len-2.4);
+  seg.setAttribute("stroke-dasharray",vis.toFixed(2)+" "+(C-vis).toFixed(2));
   seg.setAttribute("stroke-dashoffset",(-acc*C).toFixed(2));
   seg.setAttribute("transform","rotate(-90 "+cx+" "+cy+")");
   svg.appendChild(seg);
@@ -756,22 +809,29 @@ function renderCatChart(byCat,total){
    var row=document.createElement("div");row.className="lg";
    var dot=document.createElement("i");dot.style.background=meta.color;
    var nm=document.createElement("span");nm.textContent=meta.ico+" "+c;
+   var chip=document.createElement("i");chip.className="pct-chip";chip.setAttribute("dir","ltr");chip.textContent=Math.max(1,Math.round(byCat[c]/total*100))+"%";
    var val=document.createElement("b");val.textContent=shortMoney(byCat[c]);
-   row.appendChild(dot);row.appendChild(nm);row.appendChild(val);
-   row.title=c+" — "+money(byCat[c])+" ("+pctOf(byCat[c],total).toLocaleString("ar-EG")+"٪)";
+   row.appendChild(dot);row.appendChild(nm);row.appendChild(chip);row.appendChild(val);
+   row.title=c+" — "+money(byCat[c]);
    leg.appendChild(row);
   }
  });
  var t1=document.createElementNS(SVGNS,"text");
  t1.setAttribute("x",cx);t1.setAttribute("y",cy-2);t1.setAttribute("text-anchor","middle");
- t1.setAttribute("class","chart-center");t1.setAttribute("font-size","20");
+ t1.setAttribute("class","chart-center");t1.setAttribute("font-size",showInner?"15":"20");
  t1.textContent=shortMoney(total);
  var t2=document.createElementNS(SVGNS,"text");
- t2.setAttribute("x",cx);t2.setAttribute("y",cy+18);t2.setAttribute("text-anchor","middle");
- t2.setAttribute("class","chart-center-sub");t2.setAttribute("font-size","11");
+ t2.setAttribute("x",cx);t2.setAttribute("y",cy+(showInner?14:18));t2.setAttribute("text-anchor","middle");
+ t2.setAttribute("class","chart-center-sub");t2.setAttribute("font-size",showInner?"9":"11");
  t2.textContent="جنيه الشهر ده";
  svg.appendChild(t1);svg.appendChild(t2);
  wrap.appendChild(svg);
+ var hint=$("chartHint");
+ if(hint){
+  if(showInner){
+   hint.textContent="«"+dominant+"» لوحده "+Math.round(topVal/total*100)+"٪ من الشهر — الحلقة الداخلية بتوضّح الـ"+shortMoney(restTotal)+" جنيه الباقيين.";
+  }else{hint.textContent=""}
+ }
 }
 function afterSaveFx(wasEdit){
  var hero=document.querySelector(".hero");
@@ -800,10 +860,14 @@ function render(){
   }
   last7.forEach(function(s){if(d.getTime()===s.date.getTime())s.total+=amt});
  });
- animateNumber($("todayTotal"),today,shortMoney);
- animateNumber($("weekTotal"),week,shortMoney);
- animateNumber($("monthTotal"),month,shortMoney);
- animateNumber($("dailyAvg"),month/Math.max(1,now.getDate()),shortMoney);
+ animateMoney($("todayTotal"),today,shortMoney);
+ animateMoney($("weekTotal"),week,shortMoney);
+ animateMoney($("monthTotal"),month,shortMoney);
+ var note=$("spendNote");
+ if(note){
+  if(month>0){note.innerHTML='متوسط اليوم: <b id="dailyAvg"></b> جنيه';animateNumber($("dailyAvg"),month/Math.max(1,now.getDate()),shortMoney)}
+  else{note.textContent="لسه مفيش مصاريف مسجلة الشهر ده — سجّل أول مصروف وهنحسب لك المتوسط."}
+ }
  $("monthCount").textContent=monthCount.toLocaleString("ar-EG");
  $("biggest").textContent=biggest?money(biggest.amount):"—";
  $("lastWeekTotal").textContent=money(lastWeek);
@@ -846,7 +910,15 @@ function render(){
   $("salaryRemaining").textContent="صرفت في شهر "+salaryMonthLabel(salMonth)+": "+money(spentSalMonth)+" من راتب "+money(salary)+".";
  }else{
   if(balLabel)balLabel.textContent="صرفت الشهر ده";
-  animateNumber(balVal,month,shortMoney);
+  var balUnit=balVal&&balVal.parentNode?balVal.parentNode.querySelector("small"):null;
+  if(!(month>0)){
+   if(balVal){if(balVal._animFrame){cancelAnimationFrame(balVal._animFrame);balVal._animFrame=null}balVal.dataset.animValue="0";balVal.textContent="مفيش";balVal.classList.add("is-empty")}
+   if(balUnit)balUnit.style.display="none";
+  }else{
+   if(balVal)balVal.classList.remove("is-empty");
+   if(balUnit)balUnit.style.display="";
+   animateNumber(balVal,month,shortMoney);
+  }
   if(balVal)balVal.classList.remove("over");
   $("salaryText").textContent="اكتب راتبك وده راتب شهر كام من «المزيد» ومصاريف نفس الشهر هتتخصم منه.";
   $("salaryRemaining").textContent="";
