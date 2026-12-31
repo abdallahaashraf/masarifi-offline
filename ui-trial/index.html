@@ -810,7 +810,7 @@ function renderCatChart(byCat,total){
    var row=document.createElement("div");row.className="lg";
    var dot=document.createElement("i");dot.style.background=meta.color;
    var nm=document.createElement("span");nm.textContent=meta.ico+" "+c;
-   var chip=document.createElement("i");chip.className="pct-chip";chip.setAttribute("dir","ltr");chip.textContent=Math.max(1,Math.round(byCat[c]/total*100))+"%";
+   var share=byCat[c]/total*100;var chip=document.createElement("i");chip.className="pct-chip";chip.setAttribute("dir","ltr");chip.textContent=(share>0&&share<1?"<1":String(Math.round(share)))+"%";
    var val=document.createElement("b");val.textContent=shortMoney(byCat[c]);
    row.appendChild(dot);row.appendChild(nm);row.appendChild(chip);row.appendChild(val);
    row.title=c+" — "+money(byCat[c]);
@@ -947,13 +947,13 @@ function render(){
  var cats=Object.keys(monthByCat).sort(function(a,b){return monthByCat[b]-monthByCat[a]});
  if(!cats.length)mc.appendChild(emptyEl("لسه مفيش مصاريف الشهر ده."));
  cats.forEach(function(c){
-  var m=catMeta(c),pct=month>0?Math.max(1,Math.round(monthByCat[c]/month*100)):0;
+  var m=catMeta(c),sharePct=month>0?monthByCat[c]/month*100:0,pct=Math.max(1,Math.round(sharePct)),pctLabel=sharePct>0&&sharePct<1?"<1%":pct+"%";
   var wrap=document.createElement("div");wrap.className="catbar";
   var line=document.createElement("div");line.className="line";
   var l=document.createElement("span");l.textContent=m.ico+" "+c;
   var v=document.createElement("span");v.className="cat-val";
   var amtEl=document.createElement("b");amtEl.textContent=money(monthByCat[c]);
-  var chip=document.createElement("i");chip.className="pct-chip";chip.setAttribute("dir","ltr");chip.textContent=String(pct)+"%";
+  var chip=document.createElement("i");chip.className="pct-chip";chip.setAttribute("dir","ltr");chip.textContent=pctLabel;
   v.appendChild(amtEl);v.appendChild(chip);
   line.appendChild(l);line.appendChild(v);
   var track=document.createElement("div");track.className="track";
