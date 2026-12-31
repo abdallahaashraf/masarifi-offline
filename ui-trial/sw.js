@@ -1,4 +1,4 @@
-const CACHE = "masarifi-preview-ui-trial-3.2.3";
+const CACHE = "masarifi-preview-ui-trial-3.2.3-preview-2";
 const SCOPE = new URL(self.registration.scope).pathname;
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-180.png"];
 self.addEventListener("install", (e) => {
